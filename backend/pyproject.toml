@@ -14,6 +14,7 @@ dependencies = [
     "pymupdf>=1.24",
     "beautifulsoup4>=4.15.0",
     "lxml>=6.2.1",
+    "fastembed>=0.10.0",
 ]
 
 [dependency-groups]
