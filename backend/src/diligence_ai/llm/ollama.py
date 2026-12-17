@@ -22,6 +22,14 @@ class OllamaProvider:
         resp.raise_for_status()
         return resp.json()["message"]["content"]
 
+    def embed_many(self, texts: list[str]) -> list[list[float]]:
+        resp = self._client.post(
+            "/api/embed",
+            json={"model": settings.ollama_embed_model, "input": texts},
+        )
+        resp.raise_for_status()
+        return resp.json()["embeddings"]
+
     def embed(self, text: str) -> list[float]:
         resp = self._client.post(
             "/api/embeddings",

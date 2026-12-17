@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: diligence
       POSTGRES_DB: diligence
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

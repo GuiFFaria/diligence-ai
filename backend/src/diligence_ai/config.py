@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     ollama_chat_model: str = "qwen2.5:7b-instruct"
     ollama_embed_model: str = "nomic-embed-text"
     gemini_api_key: str = ""
-    database_url: str = "postgresql://diligence:diligence@localhost:5432/diligence"
+    database_url: str = "postgresql://diligence:diligence@localhost:5434/diligence"
 
 
 settings = Settings()
