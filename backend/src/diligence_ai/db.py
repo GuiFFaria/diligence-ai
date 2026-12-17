@@ -35,8 +35,10 @@ CREATE TABLE IF NOT EXISTS extractions (
     payload JSONB NOT NULL,
     review_status TEXT NOT NULL DEFAULT 'needs_review',
     extracted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    review_note TEXT,
     UNIQUE (document_id, field)
 );
+ALTER TABLE extractions ADD COLUMN IF NOT EXISTS review_note TEXT;
 
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks USING hnsw (embedding vector_cosine_ops);
