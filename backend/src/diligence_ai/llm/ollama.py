@@ -1,0 +1,31 @@
+import httpx
+
+from diligence_ai.config import settings
+
+
+class OllamaProvider:
+    def __init__(self, base_url: str | None = None) -> None:
+        self._client = httpx.Client(base_url=base_url or settings.ollama_base_url, timeout=120)
+
+    def chat(self, system: str, user: str) -> str:
+        resp = self._client.post(
+            "/api/chat",
+            json={
+                "model": settings.ollama_chat_model,
+                "stream": False,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()["message"]["content"]
+
+    def embed(self, text: str) -> list[float]:
+        resp = self._client.post(
+            "/api/embeddings",
+            json={"model": settings.ollama_embed_model, "prompt": text},
+        )
+        resp.raise_for_status()
+        return resp.json()["embedding"]
