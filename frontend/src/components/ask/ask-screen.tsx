@@ -12,7 +12,6 @@ import { SourcePanel } from "./source-panel";
 import { Tabs, panelId, tabId } from "./tabs";
 import { TurnView } from "./turn-view";
 import { useAsk } from "./use-ask";
-import { useMediaQuery } from "./use-media-query";
 
 const PREFIX = "ask";
 type Tab = "conversation" | "sources" | "conflicts";
@@ -25,28 +24,19 @@ interface Active {
 export function AskScreen() {
   const { turns, ask, retry, busy } = useAsk();
   const [tab, setTab] = useState<Tab>("conversation");
-  /** Wide layout: the source expanded in the rail. */
+  /** The source whose chip is highlighted. */
   const [active, setActive] = useState<Active | null>(null);
-  /** Narrower layouts, and the Sources / Conflicts tabs: the drawer. */
+  /** The source open in the drawer. */
   const [drawer, setDrawer] = useState<Citation | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
-  const wide = useMediaQuery("(min-width: 1280px)");
 
   const openCitation = useCallback(
-    (turnId: string, citation: Citation, el: HTMLElement, forceDrawer = false) => {
-      if (wide && !forceDrawer) {
-        setActive((cur) =>
-          cur?.turnId === turnId && cur.index === citation.index
-            ? null
-            : { turnId, index: citation.index },
-        );
-        return;
-      }
+    (turnId: string, citation: Citation, el: HTMLElement) => {
       if (!trigger.current || !trigger.current.isConnected) trigger.current = el;
       setActive({ turnId, index: citation.index });
       setDrawer(citation);
     },
-    [wide],
+    [],
   );
 
   const closeDrawer = useCallback(() => {
@@ -86,7 +76,7 @@ export function AskScreen() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+        <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
           <PageHeader turns={turns} />
           <Tabs
             tabs={tabs}
@@ -113,7 +103,6 @@ export function AskScreen() {
                       turn={turn}
                       number={i + 1}
                       activeIndex={active?.turnId === turn.id ? active.index : undefined}
-                      expandActive={wide}
                       onOpenCitation={openCitation}
                       onRetry={retry}
                     />
@@ -134,7 +123,7 @@ export function AskScreen() {
                       <button
                         type="button"
                         aria-haspopup="dialog"
-                        onClick={(e) => openCitation(turnId, citation, e.currentTarget, true)}
+                        onClick={(e) => openCitation(turnId, citation, e.currentTarget)}
                         className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2.5 text-left outline-none transition-colors hover:border-border-strong hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-cite"
                       >
                         <CitationMeta citation={citation} />
@@ -160,7 +149,7 @@ export function AskScreen() {
                       <p className="mb-2 font-mono text-[11px] text-muted-foreground">Q{q}</p>
                       <ConflictCard
                         conflict={conflict}
-                        onOpen={(c, el) => openCitation(turnId, c, el, true)}
+                        onOpen={(c, el) => openCitation(turnId, c, el)}
                       />
                     </div>
                   ))}
@@ -172,11 +161,9 @@ export function AskScreen() {
       </div>
 
       {tab === "conversation" ? (
-        <div className="shrink-0 px-4 pb-4 pt-3 sm:px-6">
-          <div className="mx-auto w-full max-w-6xl">
-            <div className="xl:mr-[calc(21rem+2rem)]">
-              <QuestionBox busy={busy} onSubmit={ask} />
-            </div>
+        <div className="shrink-0 pb-4 pt-3">
+          <div className="mx-auto w-full max-w-4xl px-4 sm:px-6">
+            <QuestionBox busy={busy} onSubmit={ask} />
           </div>
         </div>
       ) : null}

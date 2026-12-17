@@ -14,7 +14,6 @@ interface TurnViewProps {
   turn: Turn;
   number: number;
   activeIndex?: number;
-  expandActive: boolean;
   onOpenCitation: (turnId: string, citation: Citation, trigger: HTMLElement) => void;
   onRetry: (id: string) => void;
 }
@@ -39,7 +38,6 @@ export function TurnView({
   turn,
   number,
   activeIndex,
-  expandActive,
   onOpenCitation,
   onRetry,
 }: TurnViewProps) {
@@ -120,7 +118,6 @@ export function TurnView({
               response={turn.response}
               streaming={turn.status === "streaming"}
               activeIndex={activeIndex}
-              expandActive={expandActive}
               onOpenCitation={(c, el) => onOpenCitation(turn.id, c, el)}
             />
           ) : null}

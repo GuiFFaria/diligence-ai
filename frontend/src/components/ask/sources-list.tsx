@@ -3,20 +3,17 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/motion/card";
 import type { Citation } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { CitationMeta, pageLabel } from "./citation-meta";
+import { CitationMeta } from "./citation-meta";
 
 interface SourcesListProps {
   citations: Citation[];
   activeIndex?: number;
-  /** Show the passage under the active source (wide layout, no drawer). */
-  expandActive?: boolean;
   onOpen: (citation: Citation, trigger: HTMLElement) => void;
 }
 
 export function SourcesList({
   citations,
   activeIndex,
-  expandActive,
   onOpen,
 }: SourcesListProps) {
   if (citations.length === 0) return null;
@@ -39,7 +36,6 @@ export function SourcesList({
                 <button
                   type="button"
                   aria-haspopup="dialog"
-                  aria-expanded={expandActive ? active : undefined}
                   onClick={(e) => onOpen(c, e.currentTarget)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-lg border bg-background/40 px-3 py-2 text-left transition-colors",
@@ -53,14 +49,6 @@ export function SourcesList({
                   </span>
                   <CitationMeta citation={c} />
                 </button>
-                {expandActive && active ? (
-                  <div className="mt-2 border-l-2 border-cite pl-3 animate-in fade-in slide-in-from-top-1 duration-200">
-                    <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {c.section} · {pageLabel(c.page)}
-                    </p>
-                    <p className="font-serif text-sm leading-relaxed">{c.snippet}</p>
-                  </div>
-                ) : null}
               </li>
             );
           })}
