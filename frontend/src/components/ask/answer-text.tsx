@@ -24,12 +24,12 @@ export function AnswerText({
   const segments = useMemo(() => parseAnswer(text, citations), [text, citations]);
 
   return (
-    <p className="font-serif text-[1.0625rem] leading-[1.75] text-pretty whitespace-pre-wrap">
+    <p className="font-serif text-base leading-[1.8] text-pretty whitespace-pre-wrap">
       {segments.map((segment, i) =>
         segment.type === "text" ? (
           <span key={i}>{segment.text}</span>
         ) : (
-          <span key={i} className="whitespace-nowrap">
+          <span key={i}>
             {segment.citations.map((c) => (
               <CitationChip
                 key={c.index}

@@ -9,6 +9,7 @@ import {
 } from "@/components/motion/tooltip";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, type NavItem } from "./nav";
+import { API_MODE } from "@/lib/api/client";
 import { ThemeToggle } from "./theme-toggle";
 
 function Brand({ compact }: { compact?: boolean }) {
@@ -77,24 +78,45 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
+function WorkspaceCard() {
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-xl border bg-card p-2.5 md:justify-center md:border-0 md:bg-transparent md:p-0 lg:justify-start lg:border lg:bg-card lg:p-2.5">
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted font-mono text-xs font-semibold"
+      >
+        DR
+      </span>
+      <div className="min-w-0 md:hidden lg:block">
+        <p className="truncate text-sm font-medium">Demo data room</p>
+        <p className="truncate text-[11px] text-muted-foreground">
+          {API_MODE === "mock" ? "Synthetic mock data" : "Connected to live API"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   return (
     <aside className="hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-3 md:flex md:w-16 lg:w-60">
-      <div className="flex h-10 items-center md:justify-center lg:justify-start">
+      <div className="flex h-8 items-center md:justify-center lg:justify-start">
         <Brand compact />
       </div>
-      <nav aria-label="Primary" className="mt-6 flex flex-col gap-0.5">
+      <WorkspaceCard />
+      <p className="mb-2 mt-7 px-2.5 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:hidden lg:block">
+        Workspace
+      </p>
+      <nav aria-label="Primary" className="flex flex-col gap-0.5 md:mt-7 lg:mt-0">
         {NAV_ITEMS.map((item) => (
           <NavLink key={item.href} item={item} active={pathname === item.href} />
         ))}
       </nav>
-      <div className="mt-auto flex items-center justify-between md:flex-col md:gap-2 lg:flex-row">
-        <p className="px-1 text-[11px] text-muted-foreground md:hidden lg:block">
-          Due diligence, with receipts.
-        </p>
-        <ThemeToggle />
-      </div>
+      <p className="mt-auto px-2.5 text-[11px] leading-relaxed text-muted-foreground md:hidden lg:block">
+        Answers come from the provided documents only. Review flagged conflicts
+        before relying on them.
+      </p>
     </aside>
   );
 }

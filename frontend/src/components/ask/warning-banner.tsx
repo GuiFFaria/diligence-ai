@@ -5,7 +5,7 @@ export function WarningBanner({ warnings }: { warnings: string[] }) {
   return (
     <div
       role="status"
-      className="mb-4 flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
+      className="flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
     >
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="space-y-1">

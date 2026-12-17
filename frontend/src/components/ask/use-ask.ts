@@ -41,7 +41,7 @@ export function useAsk() {
   const ask = useCallback(
     (question: string) => {
       const id = `turn-${++counter.current}`;
-      setTurns((all) => [...all, { id, question, status: "pending" }]);
+      setTurns((all) => [...all, { id, question, status: "pending", createdAt: Date.now() }]);
       void run(id, question);
     },
     [run],
@@ -51,7 +51,12 @@ export function useAsk() {
     (id: string) => {
       const turn = turns.find((t) => t.id === id);
       if (!turn) return;
-      patch(id, { status: "pending", error: undefined });
+      patch(id, {
+        status: "pending",
+        response: undefined,
+        error: undefined,
+        createdAt: Date.now(),
+      });
       void run(id, turn.question);
     },
     [turns, patch, run],

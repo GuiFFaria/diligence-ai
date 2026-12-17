@@ -10,6 +10,8 @@ export type TurnStatus = "pending" | "streaming" | "done" | "error";
 export interface Turn {
   id: string;
   question: string;
+  /** ms since epoch, set when the question is sent. */
+  createdAt: number;
   status: TurnStatus;
   response?: AskResponse;
   error?: ApiError;

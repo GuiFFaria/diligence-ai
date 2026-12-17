@@ -37,7 +37,7 @@ export function SourcePanel({ citation, onClose }: SourcePanelProps) {
       <motion.div
         aria-hidden
         onClick={onClose}
-        className="fixed inset-0 z-30 bg-background/60 backdrop-blur-[2px] lg:hidden"
+        className="fixed inset-0 z-30 bg-background/60 backdrop-blur-[2px]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -50,7 +50,7 @@ export function SourcePanel({ citation, onClose }: SourcePanelProps) {
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: 32 }}
         transition={{ duration: 0.22, ease: EASE_OUT }}
-        className="fixed inset-y-0 right-0 z-40 flex w-[min(26rem,100vw)] flex-col border-l bg-background shadow-2xl lg:static lg:z-auto lg:shrink-0 lg:shadow-none"
+        className="fixed inset-y-0 right-0 z-40 flex w-[min(26rem,100vw)] flex-col border-l bg-background shadow-2xl"
       >
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border border-cite/25 bg-cite-soft font-sans text-[11px] font-semibold tabular-nums text-cite">

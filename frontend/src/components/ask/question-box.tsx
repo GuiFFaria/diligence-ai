@@ -41,7 +41,7 @@ export function QuestionBox({ busy, onSubmit }: QuestionBoxProps) {
         e.preventDefault();
         send();
       }}
-      className="mx-auto w-full max-w-3xl"
+      className="mx-auto w-full max-w-none"
     >
       <div
         className={cn(
@@ -52,6 +52,7 @@ export function QuestionBox({ busy, onSubmit }: QuestionBoxProps) {
       >
         <textarea
           ref={ref}
+          id="question-input"
           value={value}
           rows={1}
           onChange={(e) => {

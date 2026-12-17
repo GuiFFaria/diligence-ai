@@ -13,22 +13,17 @@ const PROMPTS: { question: string; demo: string }[] = [
 export function EmptyState({ onPick }: { onPick: (q: string) => void }) {
   const mock = API_MODE === "mock";
   return (
-    <div className="flex min-h-[55vh] flex-col justify-center">
-      <p className="font-mono text-xs uppercase tracking-wider text-cite">Data room</p>
-      <h1 className="mt-3 max-w-xl font-serif text-4xl leading-[1.1] tracking-tight text-balance sm:text-5xl">
-        Ask anything. Get answers you can <em className="text-cite">check</em>.
-      </h1>
-      <p className="mt-4 max-w-lg text-muted-foreground">
-        Every claim links to the page and section it came from. Conflicts between
-        documents are flagged, never smoothed over.
-      </p>
-      <ul className="mt-8 grid gap-2 sm:grid-cols-2">
+    <section aria-label="Suggested questions" className="py-6">
+      <h2 className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        Try asking
+      </h2>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {PROMPTS.map(({ question, demo }) => (
           <li key={question}>
             <button
               type="button"
               onClick={() => onPick(question)}
-              className="group flex h-full w-full items-start justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors hover:border-border-strong hover:bg-muted/50 outline-none focus-visible:ring-2 focus-visible:ring-cite"
+              className="group flex h-full w-full items-start justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-left text-sm outline-none transition-colors hover:border-border-strong hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-cite"
             >
               <span>
                 {question}
@@ -46,6 +41,6 @@ export function EmptyState({ onPick }: { onPick: (q: string) => void }) {
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
