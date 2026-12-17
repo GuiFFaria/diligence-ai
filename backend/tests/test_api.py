@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from diligence_ai.api import main
+from diligence_ai.qa.guard import SCREEN_SYSTEM
 from diligence_ai.retrieval.search import Hit
 
 client = TestClient(main.app)
@@ -13,8 +14,8 @@ client = TestClient(main.app)
 class FakeProvider:
     reply = "Tariffs raised costs [1]."
 
-    def chat(self, system: str, user: str) -> str:
-        return self.reply
+    def chat(self, system: str, user: str, **options: object) -> str:
+        return "NO" if system == SCREEN_SYSTEM else self.reply
 
     def embed(self, text: str) -> list[float]:
         return [0.0]
@@ -65,7 +66,7 @@ def test_ask_passes_k_to_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_unavailable_llm_returns_502(monkeypatch: pytest.MonkeyPatch) -> None:
     class Down(FakeProvider):
-        def chat(self, system: str, user: str) -> str:
+        def chat(self, system: str, user: str, **options: object) -> str:
             raise httpx.ConnectError("refused")
 
     monkeypatch.setattr(main, "OllamaProvider", Down)

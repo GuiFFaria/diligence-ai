@@ -7,12 +7,25 @@ class OllamaProvider:
     def __init__(self, base_url: str | None = None) -> None:
         self._client = httpx.Client(base_url=base_url or settings.ollama_base_url, timeout=120)
 
-    def chat(self, system: str, user: str) -> str:
+    def chat(
+        self,
+        system: str,
+        user: str,
+        *,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
+        options: dict[str, float | int] = {}
+        if temperature is not None:
+            options["temperature"] = temperature
+        if max_tokens is not None:
+            options["num_predict"] = max_tokens
         resp = self._client.post(
             "/api/chat",
             json={
                 "model": settings.ollama_chat_model,
                 "stream": False,
+                "options": options,
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
