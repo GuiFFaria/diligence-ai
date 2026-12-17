@@ -49,6 +49,20 @@ The browser calls `/api/ask` (`src/app/api/ask/route.ts`), which proxies to
 `${API_URL}/ask`, so no CORS setup is needed. Backend statuses (422, 502) pass through;
 an unreachable backend is reported as 502.
 
+## Saved conversations
+
+Conversations are stored in this browser's `localStorage` (key
+`diligence-ai:conversations:v1`, last 50). Reloading restores the last conversation,
+the History tab lists older ones, and "New conversation" starts a fresh one. A
+request still running when the page closes comes back as "Request interrupted".
+There is no server-side storage yet; clear it by deleting conversations in History
+or removing that key.
+
+## Logo
+
+The `[d]` mark is `src/components/logo.tsx` (theme-aware) with a static copy in
+`src/app/icon.svg` for the favicon.
+
 ## Layout
 
 - `src/lib/api/`: contract types, client, mock + fixtures

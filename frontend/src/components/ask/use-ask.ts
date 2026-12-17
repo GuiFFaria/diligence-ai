@@ -1,67 +1,90 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { askQuestion } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import {
+  appendTurn,
+  deleteConversation,
+  newId,
+  openConversation,
+  patchTurn,
+  startNewConversation,
+  useConversationStore,
+} from "./conversation-store";
 import type { Turn } from "./types";
 
-/** Holds the conversation in client state and runs one request per turn. */
+/** Runs one request per turn and keeps the conversations in the persistent store. */
 export function useAsk() {
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const { conversations, activeId } = useConversationStore();
   const controllers = useRef(new Map<string, AbortController>());
-  const counter = useRef(0);
 
   useEffect(() => {
     const active = controllers.current;
     return () => active.forEach((c) => c.abort());
   }, []);
 
-  const patch = useCallback((id: string, next: Partial<Turn>) => {
-    setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...next } : t)));
-  }, []);
-
-  const run = useCallback(
-    async (id: string, question: string) => {
-      const controller = new AbortController();
-      controllers.current.set(id, controller);
-      try {
-        const response = await askQuestion({ question }, controller.signal);
-        patch(id, { status: "done", response, error: undefined });
-      } catch (cause) {
-        if (cause instanceof DOMException && cause.name === "AbortError") return;
-        const error = cause instanceof ApiError ? cause : new ApiError(0, "Unexpected error");
-        patch(id, { status: "error", error });
-      } finally {
-        controllers.current.delete(id);
-      }
-    },
-    [patch],
+  const active = useMemo(
+    () => conversations.find((c) => c.id === activeId) ?? null,
+    [conversations, activeId],
   );
+  const turns = useMemo(() => active?.turns ?? [], [active]);
+
+  const run = useCallback(async (conversationId: string, turnId: string, question: string) => {
+    const controller = new AbortController();
+    controllers.current.set(turnId, controller);
+    try {
+      const response = await askQuestion({ question }, controller.signal);
+      patchTurn(conversationId, turnId, { status: "done", response, error: undefined });
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      const error = cause instanceof ApiError ? cause : new ApiError(0, "Unexpected error");
+      patchTurn(conversationId, turnId, { status: "error", error });
+    } finally {
+      controllers.current.delete(turnId);
+    }
+  }, []);
 
   const ask = useCallback(
     (question: string) => {
-      const id = `turn-${++counter.current}`;
-      setTurns((all) => [...all, { id, question, status: "pending", createdAt: Date.now() }]);
-      void run(id, question);
+      const turn: Turn = {
+        id: newId(),
+        question,
+        status: "pending",
+        createdAt: Date.now(),
+      };
+      const conversationId = appendTurn(turn);
+      void run(conversationId, turn.id, question);
     },
     [run],
   );
 
   const retry = useCallback(
-    (id: string) => {
-      const turn = turns.find((t) => t.id === id);
+    (turnId: string) => {
+      if (!active) return;
+      const turn = active.turns.find((t) => t.id === turnId);
       if (!turn) return;
-      patch(id, {
+      patchTurn(active.id, turnId, {
         status: "pending",
         response: undefined,
         error: undefined,
         createdAt: Date.now(),
       });
-      void run(id, turn.question);
+      void run(active.id, turnId, turn.question);
     },
-    [turns, patch, run],
+    [active, run],
   );
 
   const busy = turns.some((t) => t.status === "pending" || t.status === "streaming");
-  return { turns, ask, retry, busy };
+  return {
+    turns,
+    conversations,
+    activeId: active?.id ?? null,
+    ask,
+    retry,
+    busy,
+    newConversation: startNewConversation,
+    openConversation,
+    deleteConversation,
+  };
 }

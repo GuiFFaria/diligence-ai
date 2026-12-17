@@ -1,3 +1,6 @@
+/** Status given to a request that was still running when the page was closed. */
+export const INTERRUPTED = 499;
+
 /** Error raised by the Ask client. `status` is 0 when the server was unreachable. */
 export class ApiError extends Error {
   readonly status: number;
@@ -20,6 +23,12 @@ export class ApiError extends Error {
       return {
         title: "That question can't be sent",
         hint: this.message || "Questions must be between 3 and 1000 characters.",
+      };
+    }
+    if (this.status === INTERRUPTED) {
+      return {
+        title: "Request interrupted",
+        hint: "The page was closed or reloaded before the answer arrived. Try again.",
       };
     }
     if (this.status === 0) {

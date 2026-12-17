@@ -9,18 +9,14 @@ import {
 } from "@/components/motion/tooltip";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, type NavItem } from "./nav";
+import { Logo } from "@/components/logo";
 import { API_MODE } from "@/lib/api/client";
 import { ThemeToggle } from "./theme-toggle";
 
 function Brand({ compact }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 px-1">
-      <span
-        aria-hidden
-        className="grid size-8 shrink-0 place-items-center rounded-lg bg-cite font-mono text-[13px] font-semibold text-cite-foreground"
-      >
-        d/
-      </span>
+      <Logo size={32} />
       <span
         className={cn(
           "whitespace-nowrap font-mono text-sm font-medium tracking-tight",

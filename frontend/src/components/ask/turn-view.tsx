@@ -3,6 +3,7 @@
 import { Check, Copy, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatedBadge, type AnimatedBadgeStatus } from "@/components/motion/animated-badge";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import type { Citation } from "@/lib/api/types";
 import { AnswerBody } from "./answer-body";
@@ -88,12 +89,7 @@ export function TurnView({ turn, activeIndex, onOpenCitation, onRetry }: TurnVie
       </div>
 
       <div className="mt-5 flex gap-3">
-        <span
-          aria-hidden
-          className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-cite font-mono text-[11px] font-semibold text-cite-foreground"
-        >
-          d/
-        </span>
+        <Logo size={28} className="mt-0.5" />
         <div className="min-w-0 flex-1">
           {turn.status === "pending" ? <PendingState /> : null}
           {turn.status === "error" && turn.error ? (

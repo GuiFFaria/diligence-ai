@@ -3,6 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Citation } from "@/lib/api/types";
+import { HistoryList } from "./history-list";
 import { ConflictCard } from "./conflict-card";
 import { CitationMeta } from "./citation-meta";
 import { EmptyState } from "./empty-state";
@@ -14,7 +15,7 @@ import { TurnView } from "./turn-view";
 import { useAsk } from "./use-ask";
 
 const PREFIX = "ask";
-type Tab = "conversation" | "sources" | "conflicts";
+type Tab = "conversation" | "sources" | "conflicts" | "history";
 
 interface Active {
   turnId: string;
@@ -22,7 +23,17 @@ interface Active {
 }
 
 export function AskScreen() {
-  const { turns, ask, retry, busy } = useAsk();
+  const {
+    turns,
+    conversations,
+    activeId,
+    ask,
+    retry,
+    busy,
+    newConversation,
+    openConversation,
+    deleteConversation,
+  } = useAsk();
   const [tab, setTab] = useState<Tab>("conversation");
   /** The source whose chip is highlighted. */
   const [active, setActive] = useState<Active | null>(null);
@@ -35,6 +46,16 @@ export function AskScreen() {
       if (!trigger.current || !trigger.current.isConnected) trigger.current = el;
       setActive({ turnId, index: citation.index });
       setDrawer(citation);
+    },
+    [],
+  );
+
+  const switchTo = useCallback(
+    (open: () => void) => {
+      open();
+      setActive(null);
+      setDrawer(null);
+      setTab("conversation");
     },
     [],
   );
@@ -71,13 +92,18 @@ export function AskScreen() {
     { id: "conversation", label: "Conversation", count: turns.length },
     { id: "sources", label: "Sources", count: allSources.length },
     { id: "conflicts", label: "Conflicts", count: allConflicts.length },
+    { id: "history", label: "History", count: conversations.length },
   ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-          <PageHeader turns={turns} />
+          <PageHeader
+            turns={turns}
+            canStartNew={turns.length > 0}
+            onNew={() => switchTo(newConversation)}
+          />
           <Tabs
             tabs={tabs}
             value={tab}
@@ -134,6 +160,15 @@ export function AskScreen() {
                   ))}
                 </ul>
               )
+            ) : null}
+
+            {tab === "history" ? (
+              <HistoryList
+                conversations={conversations}
+                activeId={activeId}
+                onOpen={(id) => switchTo(() => openConversation(id))}
+                onDelete={deleteConversation}
+              />
             ) : null}
 
             {tab === "conflicts" ? (
