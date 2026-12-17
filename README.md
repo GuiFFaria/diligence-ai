@@ -30,9 +30,18 @@ uv run pytest
 ## Cited Q&A
 `POST /ask {"question": "...", "k": 6}` retrieves passages with hybrid search and answers using
 only those passages. Each claim carries a `[n]` marker that maps to a citation (document,
-section, page, snippet). If the sources do not support an answer the API returns
-`found: false` instead of guessing, and `grounded: false` flags any answer that cites nothing
-real. Citation numbers the model invents are dropped.
+section, page, snippet).
+
+- `found: true` means the answer cites at least one real source. If the sources do not support
+  an answer, or the model answers without citing, the API returns `found: false` instead.
+- Citation numbers the model invents are dropped.
+- Retrieved passages are untrusted. Each is wrapped in a `<source>` tag, and passages that
+  contain instruction-like text ("ignore previous rules", "note to analyst", ...) are excluded
+  and reported in `warnings`.
+
+Limits: the injection screen is a heuristic layer. A small local model can obey planted
+instructions that use different wording, and a document that simply states something false is
+cited as written. Citations exist so a reviewer can check the source.
 
 ## Retrieval evals
 36 labeled questions over three 10-Ks (Ford, Hertz, Boeing). A chunk is relevant when it comes
