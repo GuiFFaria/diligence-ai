@@ -27,6 +27,22 @@ uv run uvicorn diligence_ai.api.main:app --reload
 uv run pytest
 ```
 
+## Cited Q&A
+`POST /ask {"question": "...", "k": 6}` retrieves passages with hybrid search and answers using
+only those passages. Each claim carries a `[n]` marker that maps to a citation (document,
+section, page, snippet).
+
+- `found: true` means the answer cites at least one real source. If the sources do not support
+  an answer, or the model answers without citing, the API returns `found: false` instead.
+- Citation numbers the model invents are dropped.
+- Retrieved passages are untrusted. Each is wrapped in a `<source>` tag, and passages that
+  contain instruction-like text ("ignore previous rules", "note to analyst", ...) are excluded
+  and reported in `warnings`.
+
+Limits: the injection screen is a heuristic layer. A small local model can obey planted
+instructions that use different wording, and a document that simply states something false is
+cited as written. Citations exist so a reviewer can check the source.
+
 ## Retrieval evals
 36 labeled questions over three 10-Ks (Ford, Hertz, Boeing). A chunk is relevant when it comes
 from the expected filing and matches every regex in the question's `must_match`, so labels do
@@ -49,5 +65,5 @@ Findings
   are noise. Growing the question set is the next step before trusting finer comparisons.
 
 ## Status
-Done: ingestion (PDF and SEC HTML, chunking, embeddings, pgvector), hybrid retrieval, evals.
-Next: cited Q&A, structured extraction, review queue, UI.
+Done: ingestion (PDF and SEC HTML, chunking, embeddings, pgvector), hybrid retrieval, evals, cited Q&A.
+Next: structured extraction, review queue, UI.
