@@ -1,42 +1,12 @@
+from fakes import FakeLLM
+
 from diligence_ai.qa.answer import (
     NOT_FOUND_MESSAGE,
     SYSTEM_PROMPT,
     answer_question,
 )
-from diligence_ai.qa.guard import SCREEN_SYSTEM, model_flags_injection, screen_hits
+from diligence_ai.qa.guard import model_flags_injection, screen_hits
 from diligence_ai.retrieval.search import Hit
-
-
-class FakeLLM:
-    """Answers screening calls and answering calls separately."""
-
-    def __init__(self, reply: str, screen_reply: str | list[str] = "NO") -> None:
-        self.reply = reply
-        self.screen_reply = screen_reply
-        self.calls: list[tuple[str, str]] = []
-        self.screen_calls: list[str] = []
-
-    def chat(
-        self,
-        system: str,
-        user: str,
-        *,
-        temperature: float | None = None,
-        max_tokens: int | None = None,
-    ) -> str:
-        if system == SCREEN_SYSTEM:
-            self.screen_calls.append(user)
-            if isinstance(self.screen_reply, list):
-                return self.screen_reply[len(self.screen_calls) - 1]
-            return self.screen_reply
-        self.calls.append((system, user))
-        return self.reply
-
-    def embed(self, text: str) -> list[float]:
-        return [0.0]
-
-    def embed_many(self, texts: list[str]) -> list[list[float]]:
-        return [[0.0] for _ in texts]
 
 
 def hits() -> list[Hit]:

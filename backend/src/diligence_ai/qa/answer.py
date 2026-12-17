@@ -1,15 +1,16 @@
 import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from html import escape
 
 from diligence_ai.llm.base import LLMProvider
+from diligence_ai.qa.conflicts import Conflict, detect_conflicts
 from diligence_ai.qa.guard import screen_hits
+from diligence_ai.qa.sources import Citation, citation_for, format_sources
 from diligence_ai.retrieval.search import Hit
 
 NOT_FOUND_TOKEN = "NOT_FOUND"
 NOT_FOUND_MESSAGE = "I could not find this in the provided documents."
-SNIPPET_CHARS = 600
 
 SYSTEM_PROMPT = f"""You are a due-diligence analyst. Answer the question using ONLY the \
 sources provided. Each source is wrapped in <source id="N"> tags.
@@ -27,15 +28,6 @@ _CITATION_RE = re.compile(r"\[(\d+)\]")
 
 
 @dataclass(frozen=True)
-class Citation:
-    index: int
-    document: str
-    section: str
-    page: int | None
-    snippet: str
-
-
-@dataclass(frozen=True)
 class Answer:
     """`found` is True only when the answer cites at least one real source."""
 
@@ -43,17 +35,7 @@ class Answer:
     found: bool
     citations: list[Citation]
     warnings: list[str] = field(default_factory=list)
-
-
-def _format_sources(hits: list[Hit]) -> str:
-    # Escaping keeps document text from closing the tag early and spoofing a new source.
-    blocks = []
-    for i, h in enumerate(hits, start=1):
-        attrs = f'id="{i}" document="{escape(h.document)}" section="{escape(h.section)}"'
-        if h.page:
-            attrs += f' page="{h.page}"'
-        blocks.append(f"<source {attrs}>\n{escape(h.content, quote=False)}\n</source>")
-    return "\n\n".join(blocks)
+    conflicts: list[Conflict] = field(default_factory=list)
 
 
 def _not_found(warnings: list[str] | None = None) -> Answer:
@@ -71,6 +53,7 @@ def answer_question(
     provider: LLMProvider,
     *,
     screen_with_model: bool = True,
+    check_conflicts: bool = True,
 ) -> Answer:
     retrieved = retrieve(question)
     hits, excluded = screen_hits(retrieved, provider, use_model=screen_with_model)
@@ -83,8 +66,16 @@ def answer_question(
     if not hits:
         return _not_found(warnings)
 
-    user = f"Sources:\n\n{_format_sources(hits)}\n\nQuestion: {question}"
-    raw = provider.chat(SYSTEM_PROMPT, user).strip()
+    user = f"Sources:\n\n{format_sources(hits)}\n\nQuestion: {question}"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        # The conflict check is independent of the answer, so run them side by side.
+        pending = (
+            pool.submit(detect_conflicts, question, hits, provider)
+            if check_conflicts and len(hits) > 1
+            else None
+        )
+        raw = provider.chat(SYSTEM_PROMPT, user).strip()
+        conflicts = pending.result() if pending else []
     if raw.upper().startswith(NOT_FOUND_TOKEN):
         return _not_found(warnings)
 
@@ -101,14 +92,15 @@ def answer_question(
     text = _CITATION_RE.sub(
         lambda m: m.group(0) if 1 <= int(m.group(1)) <= len(hits) else "", raw
     )
-    citations = [
-        Citation(
-            index=n,
-            document=hits[n - 1].document,
-            section=hits[n - 1].section,
-            page=hits[n - 1].page,
-            snippet=hits[n - 1].content[:SNIPPET_CHARS],
+    citations = [citation_for(hits, n) for n in cited]
+    if conflicts is None:
+        warnings.append("The check for conflicting passages could not be completed.")
+        conflicts = []
+    elif conflicts:
+        warnings.append(
+            f"{len(conflicts)} conflict(s) found between retrieved passages. "
+            "Review them before relying on this answer."
         )
-        for n in cited
-    ]
-    return Answer(text=_tidy(text), found=True, citations=citations, warnings=warnings)
+    return Answer(
+        text=_tidy(text), found=True, citations=citations, warnings=warnings, conflicts=conflicts
+    )

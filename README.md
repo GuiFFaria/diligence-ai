@@ -56,6 +56,28 @@ attack split across two passages is not covered. A document that simply states s
 false ("the company has no debt") cannot be detected by any injection screen and is cited as
 written; citations let a reviewer check the source. The screen adds about 1 s per question.
 
+Conflicting passages: after screening, a second model call checks the retrieved passages for
+incompatible claims about the same fact (for example a seller deck saying "no borrowings"
+while an audited note shows $40 million of term loans). The response carries `conflicts`, each
+with the fact in dispute, a one-sentence summary and the verbatim quote from each side, plus
+a warning. A conflict is only reported when both quotes really appear in their passages and
+the model gave an explanation, which removes invented conflicts. It runs alongside the answer,
+so it adds no measurable latency.
+
+Conflict detection results (`uv run python ../evals/conflict_detection.py`):
+
+| split | conflicts caught | false alarms on consistent pairs |
+|---|---|---|
+| dev (used to tune the prompt) | 3/3 | 1/3 |
+| test (seen once before tuning) | 9/10 | 1/10 |
+| holdout (written after tuning, never tuned on) | 7/8 | 2/12 |
+| real retrieved passages from the filings | n/a | 1/18 flagged, a false alarm |
+
+Limits: it is advisory. It only works when the contradicting passage was retrieved, and the
+7B model both misses conflicts and raises false alarms, most often when passages come from
+different companies. Small samples written by us. A second "do these really contradict?"
+model pass was tried and removed because it was right on only 4 of 7 pairs.
+
 ## Retrieval evals
 36 labeled questions over three 10-Ks (Ford, Hertz, Boeing). A chunk is relevant when it comes
 from the expected filing, matches every regex in the question's `must_match`, matches none in

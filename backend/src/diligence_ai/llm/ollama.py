@@ -14,6 +14,7 @@ class OllamaProvider:
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        json_output: bool = False,
     ) -> str:
         options: dict[str, float | int] = {}
         if temperature is not None:
@@ -26,6 +27,7 @@ class OllamaProvider:
                 "model": settings.ollama_chat_model,
                 "stream": False,
                 "options": options,
+                **({"format": "json"} if json_output else {}),
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
