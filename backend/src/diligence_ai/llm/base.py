@@ -11,6 +11,7 @@ class LLMProvider(Protocol):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        json_output: bool = False,
     ) -> str: ...
 
     def embed(self, text: str) -> list[float]: ...

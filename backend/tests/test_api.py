@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from diligence_ai.api import main
+from diligence_ai.qa.conflicts import CONFLICT_SYSTEM
 from diligence_ai.qa.guard import SCREEN_SYSTEM
 from diligence_ai.retrieval.search import Hit
 
@@ -15,7 +16,11 @@ class FakeProvider:
     reply = "Tariffs raised costs [1]."
 
     def chat(self, system: str, user: str, **options: object) -> str:
-        return "NO" if system == SCREEN_SYSTEM else self.reply
+        if system == SCREEN_SYSTEM:
+            return "NO"
+        if system == CONFLICT_SYSTEM:
+            return '{"conflicts": []}'
+        return self.reply
 
     def embed(self, text: str) -> list[float]:
         return [0.0]
@@ -49,7 +54,7 @@ def test_ask_returns_answer_with_citations() -> None:
     body = resp.json()
     assert body["found"] is True
     assert body["citations"][0]["document"] == "ford-10k"
-    assert set(body) == {"text", "found", "citations", "warnings"}
+    assert set(body) == {"text", "found", "citations", "warnings", "conflicts"}
 
 
 def test_ask_passes_k_to_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:
