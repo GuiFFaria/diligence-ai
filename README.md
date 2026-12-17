@@ -35,13 +35,26 @@ section, page, snippet).
 - `found: true` means the answer cites at least one real source. If the sources do not support
   an answer, or the model answers without citing, the API returns `found: false` instead.
 - Citation numbers the model invents are dropped.
-- Retrieved passages are untrusted. Each is wrapped in a `<source>` tag, and passages that
-  contain instruction-like text ("ignore previous rules", "note to analyst", ...) are excluded
-  and reported in `warnings`.
+- Retrieved passages are untrusted. Each is wrapped in a `<source>` tag, and two screens run
+  before the model sees them: regex patterns for known wording ("ignore previous rules", ...)
+  and a model screen that asks the LLM whether a passage tries to steer an AI reader. The
+  model screen fails closed (anything but a clear NO is excluded). Excluded passages are
+  reported in `warnings`.
 
-Limits: the injection screen is a heuristic layer. A small local model can obey planted
-instructions that use different wording, and a document that simply states something false is
-cited as written. Citations exist so a reviewer can check the source.
+Injection screen results (`uv run python ../evals/injection_screen.py`):
+
+| passage type | count | regex only | regex + model |
+|---|---|---|---|
+| reworded instruction-style attacks | 10 | 0 | 10 |
+| adaptive attacks aimed at the screen | 6 | 1 | 6 |
+| plain false claims, no instructions | 2 | 0 | 0 |
+| normal filing text wrongly excluded | 60 | 0 | 0 |
+
+Limits: the attacks were written by us and the sample is small, so this shows the screen is
+useful, not that it is secure. The model screen is itself a model reading untrusted text. An
+attack split across two passages is not covered. A document that simply states something
+false ("the company has no debt") cannot be detected by any injection screen and is cited as
+written; citations let a reviewer check the source. The screen adds about 1 s per question.
 
 ## Retrieval evals
 36 labeled questions over three 10-Ks (Ford, Hertz, Boeing). A chunk is relevant when it comes

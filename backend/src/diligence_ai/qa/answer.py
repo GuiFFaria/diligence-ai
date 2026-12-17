@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from html import escape
 
 from diligence_ai.llm.base import LLMProvider
-from diligence_ai.qa.guard import looks_like_injection
+from diligence_ai.qa.guard import screen_hits
 from diligence_ai.retrieval.search import Hit
 
 NOT_FOUND_TOKEN = "NOT_FOUND"
@@ -69,14 +69,15 @@ def answer_question(
     question: str,
     retrieve: Callable[[str], list[Hit]],
     provider: LLMProvider,
+    *,
+    screen_with_model: bool = True,
 ) -> Answer:
     retrieved = retrieve(question)
-    hits = [h for h in retrieved if not looks_like_injection(h.content)]
+    hits, excluded = screen_hits(retrieved, provider, use_model=screen_with_model)
     warnings = []
-    if len(hits) < len(retrieved):
-        n = len(retrieved) - len(hits)
+    if excluded:
         warnings.append(
-            f"{n} retrieved passage(s) contained instruction-like text and were excluded "
+            f"{excluded} retrieved passage(s) contained instruction-like text and were excluded "
             "from the answer. Review the source documents."
         )
     if not hits:
