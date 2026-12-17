@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# diligence-ai frontend
 
-## Getting Started
+Next.js (App Router) + TypeScript + Tailwind + shadcn/ui + beUI motion components.
+Currently ships the **Ask** screen: ask a question over the data room, get an answer
+with clickable citations, conflict and warning callouts, and a not-found state.
 
-First, run the development server:
+## Run
+
+Requires Node 20 and pnpm 12 (`corepack enable`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3000, mock mode by default
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Other scripts: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test` (vitest), `pnpm build`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Mock mode (default)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`NEXT_PUBLIC_API_MODE=mock` (or unset) serves fixtures from `src/lib/api/fixtures.ts`
+after a ~3 s delay. The fixture is picked from keywords in the question:
 
-## Learn More
+| Question contains | Result |
+| --- | --- |
+| `error`, `fail`, `502`, `down` | 502 "LLM backend unavailable" |
+| `conflict`, `debt`, `loan`, `borrowings` | answer with a warning and a conflict card |
+| `missing`, `unknown`, `not found`, `nothing` | `found: false`, calm "not found" state |
+| anything else | found answer with two citations |
 
-To learn more about Next.js, take a look at the following resources:
+The empty state also has four starter prompts, one per state.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Live mode
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Set the mode and start the backend (port 8010; 8000 is taken on this machine):
 
-## Deploy on Vercel
+```bash
+# backend, from a checkout that has POST /ask with conflicts
+git worktree add ../diligence-ai-be feat/conflict-detection
+cd ../diligence-ai-be/backend && uv run uvicorn diligence_ai.api.main:app --port 8010
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+# frontend/.env.local
+NEXT_PUBLIC_API_MODE=live
+API_URL=http://localhost:8010   # default
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The browser calls `/api/ask` (`src/app/api/ask/route.ts`), which proxies to
+`${API_URL}/ask`, so no CORS setup is needed. Backend statuses (422, 502) pass through;
+an unreachable backend is reported as 502.
+
+## Layout
+
+- `src/lib/api/`: contract types, client, mock + fixtures
+- `src/lib/citations.ts`: turns `[1][3]` markers into citation chips (tested)
+- `src/components/ask/`: Ask screen; `AnswerBody` renders from a response and takes a
+  `streaming` flag, so a token stream can be added by growing `response.text`
+- `src/components/shell/`: sidebar / app shell
