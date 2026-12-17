@@ -78,6 +78,46 @@ Limits: it is advisory. It only works when the contradicting passage was retriev
 different companies. Small samples written by us. A second "do these really contradict?"
 model pass was tried and removed because it was right on only 4 of 7 pairs.
 
+## Structured extraction
+
+Pulls four things from each filing into validated JSON: revenue concentration, change-of-control
+provisions, covenants and key risks.
+
+```bash
+cd backend
+uv run python -m diligence_ai.extraction.run boeing-10k      # or no name for every document
+uv run python ../evals/extraction_eval.py                    # score against hand-checked facts
+```
+
+How it avoids invented facts:
+
+- Retrieval is scoped to one document, combining vector, keyword and a regex for the exact phrasing
+  (embeddings blurred "35% of our revenues" inside a page of contract risks).
+- Each item must carry a quote that appears **verbatim** in a retrieved passage (whitespace-insensitive).
+  Items that fail get one retry with the failed quote shown, then are dropped.
+- Numbers in the structured fields (percentages, thresholds) must appear in the quote.
+- Items are `low` confidence when a number is unsupported, the quote lacks the key term or is short,
+  the quote needed a retry, or the source number was corrected. Low-confidence items and failed runs
+  are stored as `needs_review` for the review queue.
+- Passages go through the same injection screen as Q&A.
+
+| split | status correct | key fact found | items dropped as unverifiable |
+|---|---|---|---|
+| dev (Boeing) | 4/4 | 4/4 | 0 of 11 |
+| test (Ford, Hertz) | 8/8 | 6/6 | 0 of 15 |
+
+Limits, stated plainly:
+
+- 12 field-level cases from 3 filings, so one flip moves a score by about 8 points. Treat as a smoke test.
+- The test split is not clean: its first run scored 3/6 and the failures turned out to be bugs in
+  quote matching (`100 %` vs `100%`, wrong passage number), which I then fixed. Boeing was used
+  throughout development.
+- "Key fact found" means the labelled fact appears in some item. It does not measure completeness.
+  Key risks are scored by topic coverage (2 of 5 expected topics on Ford and Hertz).
+- Confidence is a weak signal: high-confidence items were correct 8 of 9 times, low 4 of 5.
+- Verbatim checks prove a quote exists, not that the model read it correctly.
+- A 7B model needs about 20 seconds per field, so extraction runs offline, not per request.
+
 ## Retrieval evals
 36 labeled questions over three 10-Ks (Ford, Hertz, Boeing). A chunk is relevant when it comes
 from the expected filing and matches every regex in the question's `must_match`, so labels do
