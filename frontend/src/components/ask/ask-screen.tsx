@@ -96,12 +96,11 @@ export function AskScreen() {
               turns.length === 0 ? (
                 <EmptyState onPick={ask} />
               ) : (
-                <div className="space-y-12 pb-16">
-                  {turns.map((turn, i) => (
+                <div className="space-y-10 pb-16">
+                  {turns.map((turn) => (
                     <TurnView
                       key={turn.id}
                       turn={turn}
-                      number={i + 1}
                       activeIndex={active?.turnId === turn.id ? active.index : undefined}
                       onOpenCitation={openCitation}
                       onRetry={retry}

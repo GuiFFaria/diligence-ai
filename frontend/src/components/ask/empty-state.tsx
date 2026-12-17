@@ -14,6 +14,10 @@ export function EmptyState({ onPick }: { onPick: (q: string) => void }) {
   const mock = API_MODE === "mock";
   return (
     <section aria-label="Suggested questions" className="py-6">
+      <p className="mb-6 max-w-xl text-sm text-muted-foreground">
+        Answers cite the page and section they came from. Conflicts between
+        documents are flagged, never smoothed over.
+      </p>
       <h2 className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
         Try asking
       </h2>

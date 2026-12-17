@@ -1,6 +1,6 @@
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { API_MODE } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
-import { AnimatedBadge } from "@/components/motion/animated-badge";
 import type { Turn } from "./types";
 
 function summarize(turns: Turn[]): { text: string; dot: string } {
@@ -17,23 +17,17 @@ function summarize(turns: Turn[]): { text: string; dot: string } {
 export function PageHeader({ turns }: { turns: Turn[] }) {
   const { text, dot } = summarize(turns);
   return (
-    <header className="mb-6">
+    <header className="mb-4 flex items-center gap-3">
+      <h1 className="text-xl font-semibold tracking-tight">Ask the data room</h1>
       <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-        <span>ASK</span>
-        <span>{turns.length} {turns.length === 1 ? "question" : "questions"}</span>
         <span aria-hidden className={cn("size-1.5 rounded-full", dot)} />
         <span>{text}</span>
-        <span className="ml-auto md:hidden">
-          <AnimatedBadge status={API_MODE === "mock" ? "info" : "success"} size="sm" showIcon={false}>
-            {API_MODE === "mock" ? "Mock data" : "Live API"}
-          </AnimatedBadge>
-        </span>
       </div>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Ask the data room</h1>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-        Answers cite the page and section they came from. Conflicts between
-        documents are flagged, never smoothed over.
-      </p>
+      <span className="ml-auto md:hidden">
+        <AnimatedBadge status={API_MODE === "mock" ? "info" : "success"} size="sm" showIcon={false}>
+          {API_MODE === "mock" ? "Mock data" : "Live API"}
+        </AnimatedBadge>
+      </span>
     </header>
   );
 }
