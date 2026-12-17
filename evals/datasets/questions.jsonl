@@ -1,36 +1,36 @@
 {"id": 1, "document": "boeing-10k", "question": "What constraints does Boeing face on its 737 production rate?", "must_match": ["737", "production rate"]}
 {"id": 2, "document": "boeing-10k", "question": "On which programs has Boeing recorded losses that it expects to recover over time?", "must_match": ["reach-forward"]}
 {"id": 3, "document": "boeing-10k", "question": "What impact did the machinists' strike have on Boeing?", "must_match": ["IAM|machinists", "strike"]}
-{"id": 4, "document": "boeing-10k", "question": "How dependent is Boeing on its fuselage supplier?", "must_match": ["Spirit AeroSystems"]}
-{"id": 5, "document": "boeing-10k", "question": "What is Boeing's exposure to import duties and trade restrictions?", "must_match": ["tariff"]}
-{"id": 6, "document": "boeing-10k", "question": "What problems has Boeing had with its aerial refueling tanker program?", "must_match": ["KC-46"]}
-{"id": 7, "document": "boeing-10k", "question": "How does Boeing estimate how many aircraft it will deliver under a program for accounting purposes?", "must_match": ["787", "accounting quantity|program accounting"]}
-{"id": 8, "document": "boeing-10k", "question": "What discount rate assumptions does Boeing use for its retirement plans?", "must_match": ["pension", "discount rate"]}
-{"id": 9, "document": "boeing-10k", "question": "How concentrated is Boeing's revenue with the US government?", "must_match": ["U.S. government", "% of|percent of"]}
+{"id": 4, "document": "boeing-10k", "question": "What happened to Boeing's relationship with its fuselage supplier Spirit AeroSystems?", "must_match": ["Spirit[\\s\\S]{0,300}(acqui|merger)"]}
+{"id": 5, "document": "boeing-10k", "question": "What is Boeing's exposure to import duties and trade restrictions?", "must_match": ["tariff[^.]{0,250}(cost|supply|suppl|impact|affect|retaliat|price)"]}
+{"id": 6, "document": "boeing-10k", "question": "What problems has Boeing had with its aerial refueling tanker program?", "must_match": ["KC-46A?[\\s\\S]{0,400}(charge|loss|delay|certif|remote vision|issue|challeng|reach-forward)"]}
+{"id": 7, "document": "boeing-10k", "question": "How does Boeing estimate how many aircraft it will deliver under a program for accounting purposes?", "must_match": ["(accounting quantity|program accounting)[\\s\\S]{0,300}(deliver|estimate|units)"]}
+{"id": 8, "document": "boeing-10k", "question": "What discount rate assumptions does Boeing use for its retirement plans?", "must_match": ["(discount rate[\\s\\S]{0,300}(pension|benefit obligation))|((pension|benefit obligation)[\\s\\S]{0,300}discount rate)"]}
+{"id": 9, "document": "boeing-10k", "question": "How concentrated is Boeing's revenue with the US government?", "must_match": ["(U\\.S\\. government[^.]{0,200}(\\d+%|percent))|((\\d+%|percent)[^.]{0,200}U\\.S\\. government)"]}
 {"id": 10, "document": "boeing-10k", "question": "What financial covenants apply to Boeing's credit facilities?", "must_match": ["covenant", "credit agreement|revolving"]}
-{"id": 11, "document": "boeing-10k", "question": "How does Boeing's board oversee information security risk?", "must_match": ["cybersecurity", "Board"]}
+{"id": 11, "document": "boeing-10k", "question": "How does Boeing's board oversee information security risk?", "must_match": ["cybersecurity", "((Board|Audit Committee)[^.]{0,200}(oversight|oversee|review))|(oversight[^.]{0,200}(Board|Committee))"]}
 {"id": 12, "document": "boeing-10k", "question": "How does Boeing manage currency and commodity price risk?", "must_match": ["hedg", "foreign currency|commodity"]}
 {"id": 13, "document": "ford-10k", "question": "How does Ford's finance arm raise money to fund loans and leases?", "must_match": ["Ford Credit", "securitization|asset-backed"]}
 {"id": 14, "document": "ford-10k", "question": "How does Ford account for expected vehicle warranty costs?", "must_match": ["warranty", "accrual|reserve"]}
 {"id": 15, "document": "ford-10k", "question": "What is the effect of tariffs on Ford's costs?", "must_match": ["tariff"]}
 {"id": 16, "document": "ford-10k", "question": "What are the risks from vehicle safety recalls for Ford?", "must_match": ["recall", "safety"]}
 {"id": 17, "document": "ford-10k", "question": "How do union labor agreements affect Ford?", "must_match": ["UAW"]}
-{"id": 18, "document": "ford-10k", "question": "What is the financial performance of Ford's electric vehicle segment?", "must_match": ["Model e"]}
+{"id": 18, "document": "ford-10k", "question": "What is the financial performance of Ford's electric vehicle segment?", "must_match": ["Model e[\\s\\S]{0,500}\\b(EBIT|loss)\\b[\\s\\S]{0,300}\\$\\s?[\\d.,]+"]}
 {"id": 19, "document": "ford-10k", "question": "What is the funded status of Ford's retirement plans?", "must_match": ["pension", "funded"]}
-{"id": 20, "document": "ford-10k", "question": "How does Ford hedge commodity price exposure?", "must_match": ["hedg", "commodity"]}
+{"id": 20, "document": "ford-10k", "question": "How does Ford hedge commodity price exposure?", "must_match": ["(commodity (price )?(forward|swap|option|derivative|contract)s?)|(hedg\\w+ (of )?commodit)|(commodity hedg\\w+)"]}
 {"id": 21, "document": "ford-10k", "question": "What is Ford's liquidity position and its committed credit lines?", "must_match": ["liquidity", "credit agreement|revolving"]}
-{"id": 22, "document": "ford-10k", "question": "What does Ford say about competition from electric vehicle makers like BYD?", "must_match": ["BYD|electric vehicles"]}
-{"id": 23, "document": "ford-10k", "question": "How does Ford's lending business manage credit losses on customer loans?", "must_match": ["Ford Credit", "credit loss"]}
-{"id": 24, "document": "ford-10k", "question": "How does Ford assess cybersecurity threats?", "must_match": ["cybersecurity", "risk"]}
-{"id": 25, "document": "hertz-10k", "question": "How exposed is Hertz to changes in the depreciation of its rental cars?", "must_match": ["depreciation", "revenue earning vehicles"]}
-{"id": 26, "document": "hertz-10k", "question": "How does Hertz finance its fleet through securitized debt?", "must_match": ["asset-backed|ABS", "vehicle"]}
-{"id": 27, "document": "hertz-10k", "question": "What restrictions do Hertz's debt agreements place on the company?", "must_match": ["covenant"]}
-{"id": 28, "document": "hertz-10k", "question": "How do manufacturer recalls affect Hertz's fleet?", "must_match": ["recall"]}
-{"id": 29, "document": "hertz-10k", "question": "What is Hertz's strategy for electric vehicles in its fleet?", "must_match": ["electric vehicles|EV"]}
-{"id": 30, "document": "hertz-10k", "question": "How is employee equity compensation accounted for at Hertz?", "must_match": ["restricted stock|stock-based"]}
-{"id": 31, "document": "hertz-10k", "question": "What obligations does Hertz have under retirement plans?", "must_match": ["pension"]}
-{"id": 32, "document": "hertz-10k", "question": "How does Hertz protect against rising interest rates?", "must_match": ["interest rate", "hedg|swap|cap"]}
+{"id": 22, "document": "ford-10k", "question": "What does Ford say about competition from electric vehicle makers like BYD?", "must_match": ["(competit\\w+)[\\s\\S]{0,300}(electric|\\bEVs?\\b|China|Chinese|new entrants)"]}
+{"id": 23, "document": "ford-10k", "question": "How does Ford's lending business manage credit losses on customer loans?", "must_match": ["(Ford Credit[\\s\\S]{0,500}(credit loss|allowance for credit|loss-to-receivables|delinquen))|((credit loss|allowance for credit|loss-to-receivables|delinquen)[\\s\\S]{0,500}Ford Credit)"]}
+{"id": 24, "document": "ford-10k", "question": "How does Ford assess cybersecurity threats?", "must_match": ["cybersecurity", "(assess|identif\\w+ risk|monitor|threat intelligence|vulnerab)"]}
+{"id": 25, "document": "hertz-10k", "question": "How exposed is Hertz to changes in the depreciation of its rental cars?", "must_match": ["(deprecia\\w+[^.]{0,200}(risk|volatil|fluctuat|residual|exposure))|((risk|volatil|fluctuat|residual|exposure)[^.]{0,200}deprecia\\w+)", "vehicle"], "exclude": ["\\(\\w+\\)\\s+[\"\u201c][^\"\u201d]+[\"\u201d]\\s+means"]}
+{"id": 26, "document": "hertz-10k", "question": "How does Hertz finance its fleet through securitized debt?", "must_match": ["asset-backed|\\bABS\\b", "vehicle"]}
+{"id": 27, "document": "hertz-10k", "question": "What restrictions do Hertz's debt agreements place on the company?", "must_match": ["covenant[^.]{0,250}(restrict|limit|prohibit|require|compliance|maintain)", "indebtedness|debt"]}
+{"id": 28, "document": "hertz-10k", "question": "How do manufacturer recalls affect Hertz's fleet?", "must_match": ["recall[^.]{0,250}(fleet|vehicles|unavailab|remov|ground|out of service)|(fleet|vehicles)[^.]{0,250}recall"]}
+{"id": 29, "document": "hertz-10k", "question": "What is Hertz's strategy for electric vehicles in its fleet?", "must_match": ["(\\bEVs?\\b[^.]{0,150}\\b(fleet|sold|sale|dispos\\w+|deprecia\\w+|residual))|(\\b(fleet|sold|sale|dispos\\w+|deprecia\\w+|residual)\\b[^.]{0,150}\\bEVs?\\b)"]}
+{"id": 30, "document": "hertz-10k", "question": "How is employee equity compensation accounted for at Hertz?", "must_match": ["(stock-based compensation[^.]{0,250}(grant date|fair value|recognized over|vest))|(restricted stock units?[^.]{0,250}(fair value|vest|grant))"], "exclude": ["Adjusted Corporate EBITDA"]}
+{"id": 31, "document": "hertz-10k", "question": "What obligations does Hertz have under retirement plans?", "must_match": ["(pension|defined benefit)[^.]{0,200}(obligation|plan assets|funded|assumption|discount rate)"], "exclude": ["Adjusted Corporate EBITDA"]}
+{"id": 32, "document": "hertz-10k", "question": "How does Hertz protect against rising interest rates?", "must_match": ["(interest rate (cap|swap|hedg)\\w*)|(interest rate risk[^.]{0,200}(swap|cap|hedg))"]}
 {"id": 33, "document": "hertz-10k", "question": "How does Hertz sell its used cars and what resale value risk does it face?", "must_match": ["used vehicle|disposition", "residual|resale"]}
-{"id": 34, "document": "hertz-10k", "question": "What are the airport concession arrangements for Hertz?", "must_match": ["airport", "concession"]}
+{"id": 34, "document": "hertz-10k", "question": "What are the airport concession arrangements for Hertz?", "must_match": ["(airport[^.]{0,200}concession)|(concession[^.]{0,200}airport)"], "exclude": ["\\(\\w+\\)\\s+[\"\u201c][^\"\u201d]+[\"\u201d]\\s+means"]}
 {"id": 35, "document": "hertz-10k", "question": "What liquidity and revolving borrowing capacity does Hertz have?", "must_match": ["revolving|credit facility", "liquidity"]}
-{"id": 36, "document": "hertz-10k", "question": "How does Hertz manage data security and privacy risk?", "must_match": ["cybersecurity", "risk"]}
+{"id": 36, "document": "hertz-10k", "question": "How does Hertz manage data security and privacy risk?", "must_match": ["(cybersecurity|information security)[\\s\\S]{0,400}(program|safeguard|detect|monitor|mitigat|incident response)"]}

@@ -1,7 +1,7 @@
 """Compare retrieval modes on the labeled question set.
 
-A chunk counts as relevant when it comes from the expected document AND matches every
-regex in `must_match`. The labels are independent of the retriever, so they do not favor
+A chunk counts as relevant when it comes from the expected document, matches every regex in
+`must_match`, matches none in the optional `exclude`, and is not a table of contents. The labels are independent of the retriever, so they do not favor
 any mode. Run from backend/:  uv run python ../evals/run.py
 """
 
@@ -26,10 +26,21 @@ def load_questions() -> list[dict]:
     return [json.loads(line) for line in lines if line.strip()]
 
 
-def is_relevant(q: dict, document: str, content: str) -> bool:
-    return document == q["document"] and all(
-        re.search(p, content, re.IGNORECASE) for p in q["must_match"]
+def looks_like_toc(text: str) -> bool:
+    """Table-of-contents chunks list headings with page numbers and answer nothing."""
+    return len(re.findall(r"\|\s*\d{1,3}\s*$", text, re.MULTILINE)) >= 5
+
+
+def matches(q: dict, content: str) -> bool:
+    return (
+        all(re.search(p, content, re.IGNORECASE) for p in q["must_match"])
+        and not any(re.search(p, content, re.IGNORECASE) for p in q.get("exclude", []))
+        and not looks_like_toc(content)
     )
+
+
+def is_relevant(q: dict, document: str, content: str) -> bool:
+    return document == q["document"] and matches(q, content)
 
 
 def gold_count(conn, q: dict) -> int:
@@ -38,7 +49,7 @@ def gold_count(conn, q: dict) -> int:
         " WHERE d.name = %s",
         (q["document"],),
     ).fetchall()
-    return sum(all(re.search(p, r[0], re.IGNORECASE) for p in q["must_match"]) for r in rows)
+    return sum(matches(q, r[0]) for r in rows)
 
 
 def evaluate(conn, provider, questions: list[dict], mode: Mode) -> dict:
