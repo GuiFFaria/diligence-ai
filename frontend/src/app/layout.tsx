@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import { ReviewQueueProvider } from "@/components/review/queue-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -36,7 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="h-full">{children}</body>
+      <body className="h-full">
+        <ReviewQueueProvider>{children}</ReviewQueueProvider>
+      </body>
     </html>
   );
 }
