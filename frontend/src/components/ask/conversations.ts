@@ -67,6 +67,25 @@ export function deserialize(raw: string | null): StoreState {
   }
 }
 
+/**
+ * Applies a copy saved by another tab without disturbing turns this tab is still running: the
+ * saved copy knows them only as unfinished, so it would read them back as interrupted.
+ */
+export function mergeStored(local: StoreState, incoming: StoreState): StoreState {
+  const running = new Map<string, Turn>();
+  for (const c of local.conversations) {
+    for (const t of c.turns) if (t.status === "pending" || t.status === "streaming") running.set(t.id, t);
+  }
+  if (running.size === 0) return incoming;
+  return {
+    ...incoming,
+    conversations: incoming.conversations.map((c) => ({
+      ...c,
+      turns: c.turns.map((t) => running.get(t.id) ?? t),
+    })),
+  };
+}
+
 export function titleFrom(question: string): string {
   const flat = question.replace(/\s+/g, " ").trim();
   return flat.length > 60 ? `${flat.slice(0, 57)}…` : flat;

@@ -173,3 +173,19 @@ describe("createTurnRunner", () => {
     await b;
   });
 });
+
+describe("abort(turnId)", () => {
+  it("aborts that turn only", async () => {
+    const { runner, streams } = setup();
+    const a = runner.run("c", "a", "question a");
+    const b = runner.run("c", "b", "question b");
+    await tick();
+    runner.abort("a");
+    await a;
+    expect(streams[0].aborted).toBe(true);
+    expect(streams[1].aborted).toBe(false);
+    expect(runner.isRunning("b")).toBe(true);
+    runner.abortAll();
+    await b;
+  });
+});

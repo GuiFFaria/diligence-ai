@@ -99,6 +99,11 @@ export function createTurnRunner({ stream, patch, frame = animationFrame, now = 
 
   return {
     run,
+    /** Aborts one turn's stream, for example when its conversation is deleted. */
+    abort(turnId: string) {
+      running.get(turnId)?.abort();
+      running.delete(turnId);
+    },
     abortAll() {
       running.forEach((c) => c.abort());
       running.clear();

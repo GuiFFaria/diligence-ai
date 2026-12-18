@@ -57,6 +57,15 @@ export function useAsk() {
     [active],
   );
 
+  const removeConversation = useCallback(
+    (id: string) => {
+      // A stream with no conversation left to show it must not keep the server generating.
+      conversations.find((c) => c.id === id)?.turns.forEach((t) => runner.current?.abort(t.id));
+      deleteConversation(id);
+    },
+    [conversations],
+  );
+
   const busy = turns.some((t) => t.status === "pending" || t.status === "streaming");
   return {
     turns,
@@ -67,6 +76,6 @@ export function useAsk() {
     busy,
     newConversation: startNewConversation,
     openConversation,
-    deleteConversation,
+    deleteConversation: removeConversation,
   };
 }

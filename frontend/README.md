@@ -26,7 +26,7 @@ keywords in the question:
 | Question contains | Result |
 | --- | --- |
 | `error`, `fail`, `502`, `down` | a few tokens, then an `error` event ("LLM backend unavailable") |
-| `drop`, `dropped`, `disconnect`, `interrupted`, `cut` | a few tokens, then the stream just ends (no `final`, no `error`) |
+| `dropped`, `disconnect`, `disconnected`, `interrupted`, `cut off` (after the conflict and not-found keywords are checked) | a few tokens, then the stream just ends (no `final`, no `error`) |
 | `conflict`, `debt`, `loan`, `borrowings` | answer, "checking conflicts", then `final` with a warning and a conflict card |
 | `missing`, `unknown`, `not found`, `nothing` | a confident draft that `final` corrects to `found: false` |
 | anything else | found answer with two citations |

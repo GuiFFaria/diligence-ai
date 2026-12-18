@@ -15,8 +15,8 @@ export type MockScenario = "found" | "not-found" | "conflict" | "error" | "drop"
 export function pickScenario(question: string): MockScenario {
   const q = question.toLowerCase();
   if (/\b(error|fail|failure|502|down)\b/.test(q)) return "error";
-  if (/\b(drop|dropped|disconnect|disconnected|interrupted|cut)\b/.test(q)) return "drop";
   if (/\b(conflict|conflicting|debt|borrowings|loans?)\b/.test(q)) return "conflict";
+  if (/\b(dropped|disconnect|disconnected|interrupted|cut off)\b/.test(q)) return "drop";
   if (/\b(missing|unknown|not found|notfound|nothing)\b/.test(q)) return "not-found";
   return "found";
 }

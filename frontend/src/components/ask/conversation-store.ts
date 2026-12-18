@@ -6,6 +6,7 @@ import {
   MAX_CONVERSATIONS,
   STORAGE_KEY,
   deserialize,
+  mergeStored,
   serialize,
   titleFrom,
   type Conversation,
@@ -48,7 +49,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (e: StorageEvent) => {
     if (e.key === STORAGE_KEY) {
-      state = deserialize(e.newValue);
+      state = mergeStored(read(), deserialize(e.newValue));
       listener();
     }
   };

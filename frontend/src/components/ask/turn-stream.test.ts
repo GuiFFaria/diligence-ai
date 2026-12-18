@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, INTERRUPTED } from "@/lib/api/errors";
 import { conflictFixture, foundFixture, notFoundFixture } from "@/lib/api/fixtures";
 import type { AskStreamEvent } from "@/lib/api/stream-types";
-import { deserialize, serialize, type StoreState } from "./conversations";
+import { deserialize, mergeStored, serialize, type StoreState } from "./conversations";
 import { applyStreamEvent, failurePatch, restoreTurn, startPatch } from "./turn-stream";
 import type { Turn } from "./types";
 
@@ -137,5 +137,26 @@ describe("restoring turns after a reload", () => {
       ],
     };
     expect(deserialize(serialize(state)).conversations[0].turns[0].withdrewDraft).toBe(true);
+  });
+});
+
+describe("saved copy from another tab", () => {
+  const conv = (turns: Turn[]): StoreState => ({
+    activeId: "c",
+    conversations: [{ id: "c", title: "t", createdAt: 1, updatedAt: 1, turns }],
+  });
+
+  it("keeps a turn this tab is still streaming instead of reading it back as interrupted", () => {
+    const local = conv([{ ...base, status: "streaming", draft: "live" }]);
+    const incoming = deserialize(serialize(local)); // the other tab only has it as unfinished
+    expect(incoming.conversations[0].turns[0].status).toBe("error");
+    const merged = mergeStored(local, incoming);
+    expect(merged.conversations[0].turns[0]).toMatchObject({ status: "streaming", draft: "live" });
+  });
+
+  it("takes everything else from the other tab", () => {
+    const local = conv([{ ...base, status: "done", response: foundFixture }]);
+    const incoming = conv([{ ...base, status: "done", response: foundFixture }, { ...base, id: "u", status: "done", response: foundFixture }]);
+    expect(mergeStored(local, incoming)).toBe(incoming);
   });
 });

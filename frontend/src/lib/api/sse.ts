@@ -46,6 +46,7 @@ export function createSseParser(): SseParser {
       const match = /\r\n|\r|\n/.exec(rest);
       if (!match) break;
       // A lone "\r" at the very end may be the first half of "\r\n": wait for the next chunk.
+      // (With CR-only line endings, the last line of a burst is therefore delivered with the next chunk.)
       if (match[0] === "\r" && match.index + 1 === rest.length && !final) break;
       line(rest.slice(0, match.index), out);
       start += match.index + match[0].length;

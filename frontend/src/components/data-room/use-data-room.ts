@@ -39,7 +39,6 @@ export function useDataRoom() {
   /** Files kept in memory so a failed document can be retried without picking it again. */
   const documentFiles = useRef(new Map<number, File>());
   const pendingFiles = useRef(new Map<string, File>());
-  const controllers = useRef(new Set<AbortController>());
   const poller = useRef<Poller | null>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
 
@@ -76,10 +75,9 @@ export function useDataRoom() {
       onGiveUp: () => setConnection("lost"),
     });
     poller.current = instance;
-    const upload = controllers.current;
     return () => {
+      // Uploads are deliberately not aborted here: leaving the screen must not lose a file in flight.
       instance.stop();
-      upload.forEach((c) => c.abort());
       poller.current = null;
     };
   }, [fetchList]);
@@ -108,10 +106,7 @@ export function useDataRoom() {
   // ---- uploading ----------------------------------------------------------------------------
 
   const send = useCallback((id: string, file: File) => {
-    const controller = new AbortController();
-    controllers.current.add(controller);
     uploadDocument(file, {
-      signal: controller.signal,
       onProgress: (progress) => dispatch({ type: "upload-progress", id, progress }),
     })
       .then((document) => {
@@ -120,12 +115,10 @@ export function useDataRoom() {
         dispatch({ type: "upload-accepted", id, document });
       })
       .catch((cause: unknown) => {
-        if (isAbort(cause)) return;
         const failure = uploadFailure(cause instanceof ApiError ? cause : new ApiError(0, "Network error"));
         if (!failure.retryable) pendingFiles.current.delete(id);
         dispatch({ type: "upload-rejected", id, message: failure.message, retryable: failure.retryable });
-      })
-      .finally(() => controllers.current.delete(controller));
+      });
   }, []);
 
   /** Each file is checked and uploaded on its own: one refusal never affects the others. */
@@ -144,11 +137,11 @@ export function useDataRoom() {
         if (item.state === "uploading") send(item.id, files[i]);
       });
       const refused = items.filter((i) => i.state === "rejected").length;
-      setAnnouncement(
-        `${items.length - refused} ${items.length - refused === 1 ? "file" : "files"} uploading${
-          refused ? `, ${refused} not accepted` : ""
-        }.`,
-      );
+      const sending = items.length - refused;
+      const parts = [];
+      if (sending) parts.push(`${sending} ${sending === 1 ? "file" : "files"} uploading`);
+      if (refused) parts.push(`${refused} not accepted`);
+      setAnnouncement(`${parts.join(", ")}.`);
     },
     [send],
   );
