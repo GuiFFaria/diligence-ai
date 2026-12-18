@@ -118,11 +118,37 @@ Limits, stated plainly:
 - Verbatim checks prove a quote exists, not that the model read it correctly.
 - A 7B model needs about 20 seconds per field, so extraction runs offline, not per request.
 
+### Document upload API
+
+Backs the Data room screen. Uploads are ingested in the background; the request returns at once.
+
+| endpoint | purpose |
+|---|---|
+| `POST /documents` | multipart field `file` (PDF or HTML). Returns `202` with the document and `status: "processing"` |
+| `GET /documents` | all documents: `id, name, kind, status, error, ingested_at, chunks` |
+| `GET /documents/{id}` | one document; poll until `status` is `ready` or `failed` (`error` says why) |
+| `DELETE /documents/{id}` | removes the document, its chunks, its extractions and the stored upload (`204`) |
+
+```bash
+curl -F "file=@contract.pdf" http://localhost:8010/documents
+curl http://localhost:8010/documents/42
+curl -X DELETE http://localhost:8010/documents/42
+```
+
+Rejections: `415` wrong type (extension must be `.pdf`, `.htm` or `.html` and the bytes must match: `%PDF-` header for PDFs, an `<html>`/`<head>`/`<body>`/doctype tag for HTML), `413` over `MAX_UPLOAD_MB` (default 30), `400` empty file, `409` duplicate, `422` no `file` field.
+
+- Stored as `data/uploads/<sha256>.<ext>` (git-ignored, `UPLOAD_DIR` to change). The client filename is only used, after sanitising, as the display name, so it cannot choose a path or overwrite a file.
+- Duplicates: the same content (`409`, names the existing id) or the same name with different content (`409`; rename or delete first). A `failed` document does not block a retry: re-uploading replaces it.
+- Chunks and the `ready` status are written in one transaction, so a failed run leaves no partial chunks. Failures such as Ollama being down, a corrupt file or a PDF with no text layer are stored on the document.
+- `DELETE` returns `409` while a document is `processing`. It never deletes files outside the upload directory, so documents loaded by the CLI keep their source files.
+- Existing documents count as `ready`; the API adds the columns on startup. On startup, documents left `processing` by a previous run are marked `failed`.
+
+Known limits: background jobs run inside the API process, so a restart loses in-flight work (the document is then marked `failed`); there is no auth, no virus scanning and no OCR for scanned PDFs; Starlette spools the whole upload before the size check runs (a hard cap needs a reverse proxy); extraction is not triggered by upload, run it with the CLI.
+
 ### Extraction and review API
 
 | endpoint | purpose |
 |---|---|
-| `GET /documents` | ingested documents with chunk counts |
 | `GET /extraction-fields` | the four extracted fields |
 | `GET /extractions?document=&review_status=` | stored results; `needs_review` is the review queue |
 | `GET /extractions/{id}` | one result with items, quotes and flags |

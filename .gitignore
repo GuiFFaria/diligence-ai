@@ -11,3 +11,4 @@ data/raw/
 data/processed/
 *.log
 .DS_Store
+data/uploads/
