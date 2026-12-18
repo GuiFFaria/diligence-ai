@@ -72,11 +72,14 @@ Event = Status | Token | Final
 class _Draft:
     """Turns raw model chunks into the draft text a streaming client may display.
 
-    The draft is a best-effort preview; `_finalise` stays the only source of truth. Two
+    The draft is a best-effort preview; `_finalise` stays the only source of truth. Three
     leaks are closed up front, so the preview rarely needs correcting:
     - A reply that starts with NOT_FOUND is never shown: the first few characters are held back
       until they can be told apart from the token.
     - A `[n]` marker is held until its closing bracket, then dropped when `n` is not a source.
+    - Nothing is shown until the reply has cited a real source. `_finalise` turns an answer
+      that cites nothing into not-found, so text shown before the first citation could be
+      withdrawn. The held text is released together with that first citation.
     """
 
     def __init__(self, source_count: int) -> None:
@@ -85,6 +88,12 @@ class _Draft:
         self._suppressed = False
         self._head = ""
         self._marker = ""  # an open "[" or "[12" waiting for its "]"
+        self._cited = False  # a valid citation has been seen
+        self._held = ""  # filtered text waiting for the first valid citation
+
+    @property
+    def cited(self) -> bool:
+        return self._cited
 
     @property
     def suppressed(self) -> bool:
@@ -103,7 +112,7 @@ class _Draft:
                 return ""  # still could become NOT_FOUND
             self._deciding = False
             chunk, self._head = self._head.lstrip(), ""
-        return self._filter(chunk)
+        return self._release(self._filter(chunk))
 
     def flush(self) -> str:
         if self._suppressed:
@@ -111,9 +120,18 @@ class _Draft:
         out = ""
         if self._deciding:
             self._deciding = False
-            out = self._filter(self._head.lstrip())
-        out += self._marker
+            out = self._release(self._filter(self._head.lstrip()))
+        if self._cited:
+            out += self._marker
         self._marker = ""
+        self._held = ""  # never cited: the final event will say not found
+        return out
+
+    def _release(self, text: str) -> str:
+        self._held += text
+        if not self._cited:
+            return ""
+        out, self._held = self._held, ""
         return out
 
     def _filter(self, text: str) -> str:
@@ -128,6 +146,7 @@ class _Draft:
                 self._marker += ch
             elif ch == "]" and len(self._marker) > 1:
                 if 1 <= int(self._marker[1:]) <= self._sources:
+                    self._cited = True
                     out.append(self._marker + ch)
                 self._marker = ""
             else:
@@ -233,7 +252,7 @@ def _events(
                 yield Token(shown)
         if shown := draft.flush():
             yield Token(shown)
-        if stream and pending is None and not draft.suppressed:
+        if stream and pending is None and draft.cited:
             pending = start_conflicts()
         if pending is not None and not pending.done():
             yield Status("checking_conflicts")
