@@ -1,6 +1,9 @@
 /** Status given to a request that was still running when the page was closed. */
 export const INTERRUPTED = 499;
 
+/** Status given to an answer stream that ended without a `final` (or `error`) event. */
+export const STREAM_INCOMPLETE = 598;
+
 /** Error raised by the Ask client. `status` is 0 when the server was unreachable. */
 export class ApiError extends Error {
   readonly status: number;
@@ -29,6 +32,12 @@ export class ApiError extends Error {
       return {
         title: "Request interrupted",
         hint: "The page was closed or reloaded before the answer arrived. Try again.",
+      };
+    }
+    if (this.status === STREAM_INCOMPLETE) {
+      return {
+        title: "The answer was cut off",
+        hint: "The connection closed before the answer was finished, so nothing was kept. Try again.",
       };
     }
     if (this.status === 0) {

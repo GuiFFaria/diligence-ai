@@ -19,17 +19,19 @@ Other scripts: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test` (vitest), `pnp
 
 ## Mock mode (default)
 
-`NEXT_PUBLIC_API_MODE=mock` (or unset) serves fixtures from `src/lib/api/fixtures.ts`
-after a ~3 s delay. The fixture is picked from keywords in the question:
+`NEXT_PUBLIC_API_MODE=mock` (or unset) serves fixtures from `src/lib/api/fixtures.ts`. Answers
+stream like the live API does (see "Streaming answers" below). The scenario is picked from
+keywords in the question:
 
 | Question contains | Result |
 | --- | --- |
-| `error`, `fail`, `502`, `down` | 502 "LLM backend unavailable" |
-| `conflict`, `debt`, `loan`, `borrowings` | answer with a warning and a conflict card |
-| `missing`, `unknown`, `not found`, `nothing` | `found: false`, calm "not found" state |
+| `error`, `fail`, `502`, `down` | a few tokens, then an `error` event ("LLM backend unavailable") |
+| `drop`, `dropped`, `disconnect`, `interrupted`, `cut` | a few tokens, then the stream just ends (no `final`, no `error`) |
+| `conflict`, `debt`, `loan`, `borrowings` | answer, "checking conflicts", then `final` with a warning and a conflict card |
+| `missing`, `unknown`, `not found`, `nothing` | a confident draft that `final` corrects to `found: false` |
 | anything else | found answer with two citations |
 
-The empty state also has four starter prompts, one per state.
+The empty state also has five starter prompts, one per state.
 
 ## Live mode
 
@@ -111,6 +113,41 @@ NEXT_PUBLIC_API_MODE=live
 Reviewing in live mode writes real decisions and the API has no way to undo one, so use a
 throwaway database if you want to try accept / reject.
 
+## Streaming answers
+
+Ask uses `POST /ask/stream` (Server-Sent Events). What you see:
+
+1. **Stages.** Until the first token, the turn shows what the pipeline is doing (searching,
+   screening, writing) and how long it has been, so the retrieve and screen phase does not look
+   frozen. `checking_conflicts` shows under the text if it is still running after the last token.
+2. **Draft.** Tokens appear as they are written, marked **"Writing… unverified draft"** (dashed
+   rule, softer text). A draft has no citation chips (an inline `[1]` is plain text), no sources,
+   warnings or conflict cards.
+3. **Final.** `final` replaces the draft with `final.text` and brings the only citations, `found`,
+   warnings and conflicts (`turn.response` is set from `final` alone; `turn.draft` is a separate
+   field). The text keeps its type and position; a warning banner eases open instead of pushing
+   the text. If the draft is corrected to "not found", the card says a draft was withdrawn.
+4. **Failure.** An `error` event, a dropped connection or a stream that ends without `final` puts
+   the turn in the error state with the usual **Try again**; the partial draft is discarded, not
+   shown. ("The answer was cut off" is the dropped-stream wording.)
+5. **Cancel and retry.** Leaving the screen aborts every stream (the proxy aborts the upstream
+   request, so the server stops generating). Retrying aborts the old stream of that turn first, so a
+   turn never has two.
+6. **Saved conversations.** Tokens are written to memory only; a draft is never stored. A page
+   reloaded mid-stream comes back as "Request interrupted" with retry.
+
+Code: `src/lib/api/sse.ts` (parser: chunk boundaries, split UTF-8, CRLF, unknown events, a last
+event without a blank line), `stream-events.ts` (event contract and error mapping),
+`ask-stream.ts` (live client; falls back to `/api/ask` if the backend has no stream endpoint),
+`mock-stream.ts`, and `components/ask/turn-stream.ts` / `turn-runner.ts` (the state machine and
+the one-stream-per-turn runner).
+
+**Live proxy.** `src/app/api/ask/stream/route.ts` validates the body (JSON, `question` string, 16 KB
+cap) and relays the upstream body untouched with `Content-Type: text/event-stream` and
+`Cache-Control: no-cache, no-transform`. The upstream call is aborted when the browser request is,
+and by a 5 minute ceiling on the whole stream (answers take up to about 45 s). Validation errors
+from the backend (422) pass through as normal HTTP errors.
+
 ## Data room
 
 `/data-room` is where documents come in: drag files onto the drop area or use **Choose files**
@@ -188,6 +225,7 @@ The `[d]` mark is `src/components/logo.tsx` (theme-aware) with a static copy in
   keyboard shortcuts (all unit tested)
 - `src/components/extraction/`, `src/components/review/`, `src/components/shared/`
 - `src/lib/citations.ts`: turns `[1][3]` markers into citation chips (tested)
-- `src/components/ask/`: Ask screen; `AnswerBody` renders from a response and takes a
-  `streaming` flag, so a token stream can be added by growing `response.text`
+- `src/components/ask/`: Ask screen; `AnswerBody` renders only a verified `final` response, the
+  streamed draft has its own `DraftBody`
+- `src/components/data-room/`, `src/lib/documents/`: Data room screen, poller, validation, list state
 - `src/components/shell/`: sidebar / app shell

@@ -8,6 +8,8 @@ export const API_URL = (process.env.API_URL ?? "http://localhost:8010").replace(
 const JSON_TIMEOUT_MS = 120_000;
 /** A large upload over a slow link; the backend also has to spool and sniff the file. */
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+/** Whole-stream ceiling for answers. They take up to ~45 s, so this leaves generous headroom. */
+const STREAM_TIMEOUT_MS = 5 * 60_000;
 /** Refuse absurd uploads here instead of relaying them; the backend's own limit (30 MB default) still decides. */
 const UPLOAD_HARD_CAP_BYTES = 256 * 1024 * 1024;
 
@@ -79,6 +81,44 @@ export async function proxyUpload(request: Request, path: string): Promise<Respo
     });
   } catch {
     return unavailable();
+  }
+}
+
+/**
+ * Relays a Server-Sent Events response untouched: the body is never read here, so tokens reach the
+ * browser as they are written. Aborting the client request aborts the upstream request, which makes
+ * the backend stop generating.
+ */
+export async function proxyStream(
+  path: string,
+  init: { body: string; signal?: AbortSignal },
+): Promise<Response> {
+  try {
+    const upstream = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: init.body,
+      signal: withTimeout(STREAM_TIMEOUT_MS, init.signal),
+      cache: "no-store",
+    });
+    const type = upstream.headers.get("Content-Type") ?? "";
+    if (!upstream.ok || !type.startsWith("text/event-stream")) {
+      // Validation errors (422) and the like arrive as a normal HTTP error before any event.
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: { "Content-Type": type || "application/json" },
+      });
+    }
+    return new Response(upstream.body, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  } catch {
+    return unavailable("LLM backend unavailable");
   }
 }
 

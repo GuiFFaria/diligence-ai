@@ -7,7 +7,8 @@ const PROMPTS: { question: string; demo: string }[] = [
   { question: "What are Hertz's main fleet depreciation risks?", demo: "answer with sources" },
   { question: "Is there any outstanding debt in the target company?", demo: "conflicting sources" },
   { question: "What did the CEO say about the unknown subsidiary?", demo: "not found" },
-  { question: "Trigger a backend error", demo: "502 error" },
+  { question: "Trigger a backend error", demo: "error mid-stream" },
+  { question: "Simulate a dropped connection", demo: "stream cut off" },
 ];
 
 export function EmptyState({ onPick }: { onPick: (q: string) => void }) {

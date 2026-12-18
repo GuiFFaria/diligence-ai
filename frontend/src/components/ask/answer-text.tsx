@@ -9,8 +9,6 @@ interface AnswerTextProps {
   text: string;
   citations: Citation[];
   activeIndex?: number;
-  /** Shows a caret after the text while more is still arriving. */
-  streaming?: boolean;
   onOpenCitation: (citation: Citation, trigger: HTMLElement) => void;
 }
 
@@ -18,7 +16,6 @@ export function AnswerText({
   text,
   citations,
   activeIndex,
-  streaming,
   onOpenCitation,
 }: AnswerTextProps) {
   const segments = useMemo(() => parseAnswer(text, citations), [text, citations]);
@@ -41,12 +38,6 @@ export function AnswerText({
           </span>
         ),
       )}
-      {streaming ? (
-        <span
-          aria-hidden
-          className="ml-0.5 inline-block h-[1.1em] w-0.5 translate-y-[0.2em] animate-pulse bg-cite"
-        />
-      ) : null}
     </p>
   );
 }
