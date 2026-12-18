@@ -46,6 +46,9 @@ class FieldSpec:
     max_items: int
     trigger: str | None = None  # regex for exact phrasing that should always be considered
     evidence: str | None = None  # regex the quote must contain, or the item is low confidence
+    # Wording of a financing agreement for the same fact ("“Change of Control” means ...",
+    # "Section 7.08 Financial Covenants."). Matches come first; filings have none.
+    contract_trigger: str | None = None
 
 
 FIELDS: dict[str, FieldSpec] = {
@@ -89,6 +92,10 @@ FIELDS: dict[str, FieldSpec] = {
             max_items=4,
             trigger=r"change (of|in) control|fundamental change",
             evidence=r"change (of|in) control|fundamental change",
+            contract_trigger=(
+                r"change (of|in) control\s*[”\"]\s+(means|shall (be deemed|mean)|will be deemed)"
+                r"|change (of|in) control\s*\.\s*there occurs"
+            ),
         ),
         FieldSpec(
             name="covenants",
@@ -101,13 +108,19 @@ FIELDS: dict[str, FieldSpec] = {
             ],
             instruction=(
                 "Report debt covenants: financial ratios, minimum liquidity requirements and "
-                "restrictions on debt, liens or other actions. Include the threshold when stated."
+                "restrictions on debt, liens or other actions. Include the threshold when stated. "
+                "Do not report representations, compliance-with-laws, sanctions or anti-corruption "
+                "undertakings, or reporting duties."
             ),
             shape='{"summary": "...", "kind": "financial|liquidity|negative|other", '
             '"threshold": "$4 billion or null", "source": 1, "quote": "exact words"}',
             max_items=5,
             trigger=r"covenants?",
             evidence=r"covenant|limitation on|restrict|shall not|may not|must maintain|minimum|not exceed|ratio",
+            contract_trigger=(
+                r"financial covenants?\s*\.|permit the consolidated [a-z ]*ratio"
+                r"|section \d+\.\d+ (limitations? on )?(liens|indebtedness|restricted payments)\s*\."
+            ),
         ),
         FieldSpec(
             name="key_risks",
@@ -120,6 +133,7 @@ FIELDS: dict[str, FieldSpec] = {
                 "labor relations, strikes and workforce risks",
                 "cybersecurity and information technology risks",
                 "demand, competition, economic conditions and tariffs risks",
+                "factors that could cause actual results to differ materially from expectations",
             ],
             instruction=(
                 "Report the most significant business risks the company itself describes, "

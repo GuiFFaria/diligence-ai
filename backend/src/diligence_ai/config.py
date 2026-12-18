@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "qwen2.5:7b-instruct"
     ollama_embed_model: str = "nomic-embed-text"
+    # Ollama's default window is 4096 tokens, which ten dense contract passages plus the reply
+    # overflow (it then silently drops the start of the prompt).
+    ollama_num_ctx: int = 8192
     gemini_api_key: str = ""
     upload_dir: str = "../data/uploads"  # relative to backend/; git-ignored
     max_upload_mb: int = 30

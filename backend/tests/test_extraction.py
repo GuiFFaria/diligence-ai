@@ -1,5 +1,7 @@
 import json
 
+import httpx
+
 from diligence_ai.extraction.extractor import SYSTEM, extract_from_passages
 from diligence_ai.extraction.schemas import FIELDS
 from diligence_ai.retrieval.search import Hit
@@ -153,3 +155,49 @@ def test_unreadable_output_is_a_failure_not_an_empty_result() -> None:
     res = extract_from_passages(FIELDS["covenants"], "ford-10k", [hit(FORD)], Garbage())
     assert res.status == "failed"
 
+
+
+class TimesOut:
+    def chat(self, *_: object, **__: object) -> str:
+        raise httpx.ReadTimeout("model took too long")
+
+
+def test_a_model_timeout_fails_the_field_instead_of_the_whole_run() -> None:
+    res = extract_from_passages(FIELDS["covenants"], "v2x", [hit(LIQUIDITY)], TimesOut())
+    assert res.status == "failed" and res.items == []
+    assert "did not answer in time" in res.warnings[0]
+
+
+def test_extraction_replies_are_bounded() -> None:
+    seen: dict = {}
+
+    class Spy(Scripted):
+        def chat(self, system: str, user: str, **kw: object) -> str:
+            seen.update(kw)
+            return super().chat(system, user)
+
+    extract_from_passages(FIELDS["covenants"], "ford-10k", [hit(LIQUIDITY)], Spy({"items": []}))
+    assert seen["max_tokens"] == 1200
+
+
+def test_ollama_requests_ask_for_the_configured_context_window() -> None:
+    from diligence_ai.config import settings
+    from diligence_ai.llm.ollama import OllamaProvider
+
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "{}"}})
+
+    provider = OllamaProvider()
+    provider._client = httpx.Client(base_url="http://x", transport=httpx.MockTransport(handler))
+    provider.chat("s", "u", temperature=0, max_tokens=5)
+    assert bodies[0]["options"]["num_ctx"] == settings.ollama_num_ctx >= 8192
+    assert bodies[0]["options"]["num_predict"] == 5
+
+
+def test_a_bare_placeholder_object_reads_as_not_found_not_failed() -> None:
+    placeholder = {"summary": "No customer concentration is stated.", "customer": None}
+    res = run("revenue_concentration", placeholder, [hit(LIQUIDITY)])
+    assert res.status == "not_found" and res.items == []

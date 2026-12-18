@@ -19,7 +19,7 @@ class OllamaProvider:
         max_tokens: int | None = None,
         json_output: bool = False,
     ) -> str:
-        options: dict[str, float | int] = {}
+        options: dict[str, float | int] = {"num_ctx": settings.ollama_num_ctx}
         if temperature is not None:
             options["temperature"] = temperature
         if max_tokens is not None:
@@ -48,7 +48,7 @@ class OllamaProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
     ) -> Iterator[str]:
-        options: dict[str, float | int] = {}
+        options: dict[str, float | int] = {"num_ctx": settings.ollama_num_ctx}
         if temperature is not None:
             options["temperature"] = temperature
         if max_tokens is not None:

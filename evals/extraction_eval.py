@@ -35,7 +35,11 @@ def matches_all(patterns: list[str], text: str) -> bool:
 
 
 def score(gold: dict, result: FieldResult) -> dict:
-    out = {"status_ok": (result.status == "found") == (gold["expect"] == "found")}
+    # A failed run (unreadable or timed-out model reply) is never a correct "not found".
+    out = {
+        "status_ok": result.status != "failed" and (result.status == "found") == (gold["expect"] == "found"),
+        "failed": result.status == "failed",
+    }
     items = result.items
     if gold["field"] == "key_risks" and gold["expect"] == "found":
         covered = sum(
@@ -96,8 +100,8 @@ def main() -> None:
     if dump:
         Path(dump).write_text(json.dumps(dumped, indent=1, ensure_ascii=False))
 
-    lines = ["| split | status correct | key fact found | rejected (invented) quotes |",
-             "|---|---|---|---|"]
+    lines = ["| split | status correct | key fact found | rejected (invented) quotes | failed runs |",
+             "|---|---|---|---|---|"]
     for sp in ("dev", "test", "gen_dev", "gen_holdout"):
         r = [x for x in rows if x[0]["split"] == sp]
         if not r:
@@ -107,7 +111,10 @@ def main() -> None:
         rec = sum(x[2]["recall_ok"] for x in exp)
         rej = sum(x[1].rejected for x in r)
         kept = sum(len(x[1].items) for x in r)
-        lines.append(f"| {sp} | {status}/{len(r)} | {rec}/{len(exp)} | {rej} of {rej + kept} |")
+        failed = sum(x[2]["failed"] for x in r)
+        lines.append(
+            f"| {sp} | {status}/{len(r)} | {rec}/{len(exp)} | {rej} of {rej + kept} | {failed} |"
+        )
     by_conf = {"high": [0, 0], "low": [0, 0]}
     false_items = 0
     for _, _, s in rows:
