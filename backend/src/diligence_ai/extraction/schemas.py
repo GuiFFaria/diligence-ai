@@ -133,7 +133,6 @@ FIELDS: dict[str, FieldSpec] = {
                 "labor relations, strikes and workforce risks",
                 "cybersecurity and information technology risks",
                 "demand, competition, economic conditions and tariffs risks",
-                "factors that could cause actual results to differ materially from expectations",
             ],
             instruction=(
                 "Report the most significant business risks the company itself describes, "
