@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * diligence-ai mark: a "d" held in citation brackets, `[d]`. Colors follow
- * the theme's citation accent. The static copy for the favicon is
+ * diligence-ai mark: a "d" held in citation brackets, `[d]`. Black on light, white on dark: it follows
+ * the theme foreground and background. The static copy for the favicon is
  * `src/app/icon.svg`; keep the two in sync.
  */
 export function Logo({ size = 32, className }: { size?: number; className?: string }) {
@@ -14,13 +14,13 @@ export function Logo({ size = 32, className }: { size?: number; className?: stri
       aria-hidden
       className={cn("shrink-0", className)}
     >
-      <rect width="32" height="32" rx="9" className="fill-cite" />
+      <rect width="32" height="32" rx="9" className="fill-foreground" />
       <g
         fill="none"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="stroke-cite-foreground"
+        className="stroke-background"
       >
         <path d="M11 8H7.5V24H11" />
         <path d="M21 8H24.5V24H21" />
