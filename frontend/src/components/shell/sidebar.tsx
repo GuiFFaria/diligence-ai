@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { NAV_ITEMS, type NavItem } from "./nav";
 import { Logo } from "@/components/logo";
 import { API_MODE } from "@/lib/api/client";
+import { useQueueCount } from "@/components/review/queue-provider";
 import { ThemeToggle } from "./theme-toggle";
 
 function Brand({ compact }: { compact?: boolean }) {
@@ -32,9 +33,39 @@ function Brand({ compact }: { compact?: boolean }) {
 const ITEM_BASE =
   "group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:px-3 md:justify-center lg:justify-start";
 
+/** Waiting-for-review count: a pill beside the label, or a dot on the icon when the sidebar is collapsed. */
+function QueueBadge({ className }: { className?: string }) {
+  const count = useQueueCount();
+  if (!count) return null;
+  return (
+    <span
+      className={cn(
+        "grid min-w-5 place-items-center rounded-full bg-amber-500/15 px-1.5 font-mono text-[11px] font-medium tabular-nums text-amber-800 dark:text-amber-300",
+        className,
+      )}
+    >
+      <span aria-hidden>{count}</span>
+    </span>
+  );
+}
+
+function QueueDot({ className }: { className?: string }) {
+  const count = useQueueCount();
+  if (!count) return null;
+  return (
+    <span
+      aria-hidden
+      className={cn("absolute -right-1 -top-1 size-2 rounded-full bg-amber-500 ring-2 ring-sidebar", className)}
+    />
+  );
+}
+
 function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon;
   const label = <span className="md:hidden lg:inline">{item.label}</span>;
+  const waiting = useQueueCount();
+  const accessibleName =
+    item.queueCount && waiting ? `${item.label}, ${waiting} awaiting review` : item.label;
 
   if (item.soon) {
     // aria-disabled (not disabled) keeps it focusable so keyboard users get the tooltip.
@@ -60,7 +91,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      aria-label={item.label}
+      aria-label={accessibleName}
       className={cn(
         ITEM_BASE,
         active
@@ -68,8 +99,14 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
           : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
       )}
     >
-      <Icon className={cn("size-4 shrink-0", active && "text-cite")} />
+      <span className="relative">
+        <Icon className={cn("size-4 shrink-0", active && "text-cite")} />
+        {item.queueCount ? (
+          <QueueDot className="hidden md:block lg:hidden" />
+        ) : null}
+      </span>
       {label}
+      {item.queueCount ? <QueueBadge className="ml-auto md:hidden lg:grid" /> : null}
     </Link>
   );
 }
@@ -120,6 +157,7 @@ export function Sidebar() {
 /** Below tablet width the sidebar becomes a compact top bar. */
 export function MobileBar() {
   const pathname = usePathname();
+  const waiting = useQueueCount();
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-sidebar-border bg-sidebar px-3 md:hidden">
       <Brand />
@@ -141,11 +179,19 @@ export function MobileBar() {
             <Link
               key={item.href}
               href={item.href}
-              aria-label={item.label}
+              aria-label={
+                item.queueCount && waiting ? `${item.label}, ${waiting} awaiting review` : item.label
+              }
               aria-current={pathname === item.href ? "page" : undefined}
-              className="grid size-8 place-items-center rounded-lg bg-sidebar-accent text-cite outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "relative grid size-8 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                pathname === item.href
+                  ? "bg-sidebar-accent text-cite"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60",
+              )}
             >
               <Icon className="size-4" />
+              {item.queueCount ? <QueueDot /> : null}
             </Link>
           );
         })}
