@@ -27,6 +27,17 @@ CREATE TABLE IF NOT EXISTS chunks (
     tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED
 );
 
+CREATE TABLE IF NOT EXISTS extractions (
+    id SERIAL PRIMARY KEY,
+    document_id INT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    field TEXT NOT NULL,
+    status TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'needs_review',
+    extracted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (document_id, field)
+);
+
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS chunks_tsv_idx ON chunks USING gin (tsv);

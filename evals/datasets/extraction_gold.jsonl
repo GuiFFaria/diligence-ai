@@ -1,0 +1,12 @@
+{"split": "dev", "document": "boeing-10k", "field": "revenue_concentration", "expect": "found", "must_find": ["35\\s?%"], "item_patterns": ["U\\.S\\. government[^.]{0,120}\\d+\\s?%|\\d+\\s?%[^.]{0,120}U\\.S\\. government", "\\d+\\s?%[^.]{0,120}(non-U\\.S\\.|customers)|non-U\\.S\\.[^.]{0,120}\\d+\\s?%"]}
+{"split": "dev", "document": "boeing-10k", "field": "change_of_control", "expect": "found", "must_find": ["pension|plans?"], "item_patterns": ["change in control"]}
+{"split": "dev", "document": "boeing-10k", "field": "covenants", "expect": "found", "must_find": ["mortgage debt|total capital"], "item_patterns": ["covenant|limitation on|mortgage debt|consolidated debt"]}
+{"split": "dev", "document": "boeing-10k", "field": "key_risks", "expect": "found", "topics": ["737|FAA|production", "strike|labor|union|IAM", "fixed-price|reach-forward|cost estimat", "supply chain|supplier|Spirit", "cyber"], "min_topics": 2}
+{"split": "test", "document": "ford-10k", "field": "revenue_concentration", "expect": "not_found"}
+{"split": "test", "document": "ford-10k", "field": "change_of_control", "expect": "found", "must_find": ["repurchase|fundamental change"], "item_patterns": ["change of control|fundamental change"]}
+{"split": "test", "document": "ford-10k", "field": "covenants", "expect": "found", "must_find": ["\\$4 billion|liquidity covenant"], "item_patterns": ["covenant|ratio|net worth|liquidity"]}
+{"split": "test", "document": "ford-10k", "field": "key_risks", "expect": "found", "topics": ["tariff", "recall|warranty", "electric|\\bEVs?\\b|battery", "supply chain|supplier|semiconductor", "labor|UAW|union"], "min_topics": 2}
+{"split": "test", "document": "hertz-10k", "field": "revenue_concentration", "expect": "not_found"}
+{"split": "test", "document": "hertz-10k", "field": "change_of_control", "expect": "found", "must_find": ["change of control"], "item_patterns": ["change of control"]}
+{"split": "test", "document": "hertz-10k", "field": "covenants", "expect": "found", "must_find": ["\\$400 million|\\$500 million|minimum liquidity|first lien"], "item_patterns": ["covenant|liquidity|first lien|ratio"]}
+{"split": "test", "document": "hertz-10k", "field": "key_risks", "expect": "found", "topics": ["depreciation|residual", "indebtedness|debt|leverage", "cyber|information technology", "travel demand|airline|economic", "electric|\\bEVs?\\b"], "min_topics": 2}
