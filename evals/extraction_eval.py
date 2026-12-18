@@ -5,7 +5,13 @@ share of its items are correct (precision), and does "high" confidence really me
 accurate than "low". Key risks are scored by topic coverage because many risks are valid.
 Boeing is the dev filing used while tuning; Ford and Hertz are the held-out test.
 
-Run from backend/:  uv run python ../evals/extraction_eval.py [--split=dev|test] [--no-screen]
+Generalisation cases (credit agreements and PDFs) are split by document: `gen_dev` may be read
+and tuned against, `gen_holdout` is only reported as totals (no per-case lines, no extracted
+items) unless --reveal-holdout is given, which is for the final report only.
+
+Run from backend/:
+  uv run python ../evals/extraction_eval.py [--split=dev|test|gen_dev|gen_holdout] [--no-screen]
+      [--reveal-holdout] [--dump=PATH]
 """
 
 import json
@@ -31,7 +37,7 @@ def matches_all(patterns: list[str], text: str) -> bool:
 def score(gold: dict, result: FieldResult) -> dict:
     out = {"status_ok": (result.status == "found") == (gold["expect"] == "found")}
     items = result.items
-    if gold["field"] == "key_risks":
+    if gold["field"] == "key_risks" and gold["expect"] == "found":
         covered = sum(
             any(re.search(t, text_of(i), re.IGNORECASE) for i in items) for t in gold["topics"]
         )
@@ -53,26 +59,46 @@ def score(gold: dict, result: FieldResult) -> dict:
 def main() -> None:
     args = sys.argv[1:]
     split = next((a.split("=")[1] for a in args if a.startswith("--split=")), None)
+    dump = next((a.split("=", 1)[1] for a in args if a.startswith("--dump=")), None)
+    reveal = "--reveal-holdout" in args
     screen = "--no-screen" not in args
     golds = [json.loads(line) for line in (HERE / "datasets" / "extraction_gold.jsonl")
              .read_text().splitlines() if line.strip()]
     provider = OllamaProvider()
     rows = []
+    cache: dict[tuple[str, str], FieldResult] = {}  # two cases may score one extraction
+    dumped = []
     with connect() as conn:
         for g in golds:
             if split and g["split"] != split:
                 continue
-            result = extract_field(conn, provider, g["document"], g["field"],
-                                   screen_with_model=screen)
+            key = (g["document"], g["field"])
+            if key not in cache:
+                cache[key] = extract_field(conn, provider, g["document"], g["field"],
+                                           screen_with_model=screen)
+            result = cache[key]
             s = score(g, result)
             rows.append((g, result, s))
-            print(f"{g['split']:4} {g['document']:11} {g['field']:22} status_ok={s['status_ok']} "
-                  f"recall_ok={s.get('recall_ok', '-')} items={len(result.items)} "
-                  f"rejected={result.rejected} {s.get('topics', '')}", flush=True)
+            hidden = g["split"] == "gen_holdout" and not reveal
+            if not hidden:
+                print(f"{g['split']:11} {g['document']:29} {g['field']:22} "
+                      f"{g.get('aspect', ''):28} status_ok={s['status_ok']} "
+                      f"recall_ok={s.get('recall_ok', '-')} items={len(result.items)} "
+                      f"rejected={result.rejected} {s.get('topics', '')}", flush=True)
+                if key not in {(d["document"], d["field"]) for d in dumped}:
+                    dumped.append({
+                        "document": g["document"], "field": g["field"], "status": result.status,
+                        "rejected": result.rejected, "warnings": result.warnings,
+                        "items": [{"data": i.data, "quote": i.quote, "section": i.section,
+                                   "page": i.page, "confidence": i.confidence, "flags": i.flags}
+                                  for i in result.items],
+                    })
+    if dump:
+        Path(dump).write_text(json.dumps(dumped, indent=1, ensure_ascii=False))
 
     lines = ["| split | status correct | key fact found | rejected (invented) quotes |",
              "|---|---|---|---|"]
-    for sp in ("dev", "test"):
+    for sp in ("dev", "test", "gen_dev", "gen_holdout"):
         r = [x for x in rows if x[0]["split"] == sp]
         if not r:
             continue
@@ -95,6 +121,16 @@ def main() -> None:
     lines.append(f"\nItems reported where nothing should be found: {false_items}")
     report = "\n".join(lines)
     print("\n" + report)
+    groups = sorted({x[0].get("group") for x in rows if x[0].get("group")})
+    if groups:
+        lines = ["", "| generalisation group | status correct | key fact found |", "|---|---|---|"]
+        for gname in groups:
+            r = [x for x in rows if x[0].get("group") == gname]
+            exp = [x for x in r if "recall_ok" in x[2]]
+            lines.append(f"| {gname} | {sum(x[2]['status_ok'] for x in r)}/{len(r)} |"
+                         f" {sum(x[2]['recall_ok'] for x in exp)}/{len(exp)} |")
+        print("\n".join(lines))
+        report += "\n" + "\n".join(lines)
     if not split:
         (HERE / "extraction_results.md").write_text(report + "\n")
 

@@ -3,6 +3,11 @@
 A chunk counts as relevant when it comes from the expected document, matches every regex in
 `must_match`, matches none in the optional `exclude`, and is not a table of contents. The labels are independent of the retriever, so they do not favor
 any mode. Run from backend/:  uv run python ../evals/run.py
+
+Questions are reported in subsets: the original 10-K questions (no `split` key), and the
+generalisation questions about credit agreements and PDFs, split into `gen_dev` (used while
+tuning) and `gen_holdout` (not looked at until the end). All questions search the whole
+corpus, so adding documents also makes the original questions harder; that is intended.
 """
 
 import json
@@ -19,6 +24,14 @@ from diligence_ai.retrieval.search import Mode, search
 HERE = Path(__file__).parent
 MODES: list[Mode] = ["vector", "keyword", "hybrid", "hybrid_rerank"]
 K = 10
+
+SUBSETS = [
+    ("10-K filings (original)", lambda q: "split" not in q),
+    ("credit agreements, dev", lambda q: q.get("split") == "gen_dev" and q["group"] == "credit_agreement"),
+    ("credit agreements, hold-out", lambda q: q.get("split") == "gen_holdout" and q["group"] == "credit_agreement"),
+    ("PDFs, dev", lambda q: q.get("split") == "gen_dev" and q["group"].startswith("pdf")),
+    ("PDFs, hold-out", lambda q: q.get("split") == "gen_holdout" and q["group"].startswith("pdf")),
+]
 
 
 def load_questions() -> list[dict]:
@@ -53,27 +66,25 @@ def gold_count(conn, q: dict) -> int:
 
 
 def evaluate(conn, provider, questions: list[dict], mode: Mode) -> dict:
-    hit1 = hit5 = hit10 = 0
-    rr = 0.0
+    """Search every question once; the rank of the first relevant chunk is kept per question."""
     started = time.perf_counter()
+    ranks: dict[int, int | None] = {}
     for q in questions:
         hits = search(conn, provider, q["question"], mode, K)
-        rank = next(
+        ranks[q["id"]] = next(
             (i for i, h in enumerate(hits, 1) if is_relevant(q, h.document, h.content)), None
         )
-        if rank:
-            rr += 1 / rank
-            hit1 += rank == 1
-            hit5 += rank <= 5
-            hit10 += 1
+    return {"mode": mode, "ranks": ranks, "ms/query": (time.perf_counter() - started) * 1000 / len(questions)}
+
+
+def summarise(questions: list[dict], ranks: dict[int, int | None]) -> dict:
     n = len(questions)
+    found = [ranks[q["id"]] for q in questions]
     return {
-        "mode": mode,
-        "hit@1": hit1 / n,
-        "hit@5": hit5 / n,
-        "hit@10": hit10 / n,
-        "mrr": rr / n,
-        "ms/query": (time.perf_counter() - started) * 1000 / n,
+        "hit@1": sum(r == 1 for r in found) / n,
+        "hit@5": sum(r is not None and r <= 5 for r in found) / n,
+        "hit@10": sum(r is not None for r in found) / n,
+        "mrr": sum(1 / r for r in found if r) / n,
     }
 
 
@@ -87,17 +98,32 @@ def main() -> None:
             sys.exit(f"Questions with no relevant chunk in the corpus (fix labels): {empty}")
         modes = [m for m in sys.argv[1:]] or MODES
         results = [evaluate(conn, provider, questions, m) for m in modes]
+        gold_sizes = {q["id"]: gold_count(conn, q) for q in questions}
 
-    lines = [
-        f"Questions: {len(questions)}  |  chunks per query: top {K}\n",
-        "| mode | hit@1 | hit@5 | hit@10 | MRR | ms/query |",
-        "|---|---|---|---|---|---|",
+    lines = []
+    for title, pick in SUBSETS:
+        subset = [q for q in questions if pick(q)]
+        if not subset:
+            continue
+        lines += [
+            f"**{title}**: {len(subset)} questions, top {K} chunks per query\n",
+            "| mode | hit@1 | hit@5 | hit@10 | MRR |",
+            "|---|---|---|---|---|",
+        ]
+        for r in results:
+            s = summarise(subset, r["ranks"])
+            lines.append(
+                f"| {r['mode']} | {s['hit@1']:.2f} | {s['hit@5']:.2f} | {s['hit@10']:.2f} |"
+                f" {s['mrr']:.3f} |"
+            )
+        lines.append("")
+    lines += [
+        "| mode | ms/query |",
+        "|---|---|",
+        *[f"| {r['mode']} | {r['ms/query']:.0f} |" for r in results],
+        "",
+        f"Relevant chunks per question (median): {sorted(gold_sizes.values())[len(gold_sizes) // 2]}",
     ]
-    for r in results:
-        lines.append(
-            f"| {r['mode']} | {r['hit@1']:.2f} | {r['hit@5']:.2f} | {r['hit@10']:.2f} |"
-            f" {r['mrr']:.3f} | {r['ms/query']:.0f} |"
-        )
     report = "\n".join(lines)
     print(report)
     if modes == MODES:
