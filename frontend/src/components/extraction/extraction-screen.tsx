@@ -12,6 +12,7 @@ import {
 } from "@/lib/api/extraction-client";
 import type { ExtractedItem, Extraction } from "@/lib/api/extraction-types";
 import { useResource } from "@/lib/hooks/use-resource";
+import { isPending } from "@/lib/extraction/view";
 import { FieldCard, plural } from "./field-card";
 import { ItemPanel } from "./item-panel";
 
@@ -19,6 +20,7 @@ interface OpenItem {
   field: string;
   fieldLabel: string;
   item: ExtractedItem;
+  reviewed: boolean;
 }
 
 function EmptyNote({ icon: Icon, title, children }: { icon: typeof FolderOpen; title: string; children: string }) {
@@ -131,7 +133,15 @@ export function ExtractionScreen() {
               key={field.name}
               field={field}
               result={byField.get(field.name)}
-              onOpen={(item, el) => openItem({ field: field.name, fieldLabel: field.label, item }, el)}
+              onOpen={(item, el) => openItem(
+                  {
+                    field: field.name,
+                    fieldLabel: field.label,
+                    item,
+                    reviewed: !isPending(byField.get(field.name) ?? { review_status: "needs_review" }),
+                  },
+                  el,
+                )}
             />
           ))}
         </div>
@@ -162,6 +172,7 @@ export function ExtractionScreen() {
             field={open.field}
             fieldLabel={open.fieldLabel}
             item={open.item}
+            reviewed={open.reviewed}
             onClose={closePanel}
           />
         ) : null}

@@ -10,11 +10,13 @@ interface ItemPanelProps {
   field: string;
   fieldLabel: string;
   item: ExtractedItem;
+  /** The result is not awaiting review, so flags read as a note. */
+  reviewed: boolean;
   onClose: () => void;
 }
 
 /** Full quote with document, section and page, plus what the model extracted from it. */
-export function ItemPanel({ field, fieldLabel, item, onClose }: ItemPanelProps) {
+export function ItemPanel({ field, fieldLabel, item, reviewed, onClose }: ItemPanelProps) {
   const { headline, rows } = summarizeItem(field, item.data);
   return (
     <PassagePanel
@@ -42,7 +44,7 @@ export function ItemPanel({ field, fieldLabel, item, onClose }: ItemPanelProps) 
             ))}
           </dl>
         ) : null}
-        <FlagList flags={item.flags} />
+        <FlagList flags={item.flags} reviewed={reviewed} />
       </section>
     </PassagePanel>
   );

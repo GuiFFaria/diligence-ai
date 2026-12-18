@@ -2,6 +2,7 @@ import { CircleSlash, Clock, RotateCcw, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/motion/card";
 import type { ExtractedItem, Extraction, FieldInfo } from "@/lib/api/extraction-types";
 import { lowConfidenceCount } from "@/lib/extraction/review";
+import { fieldBody, isPending } from "@/lib/extraction/view";
 import { ReviewBadge, StatusChip } from "./badges";
 import { ItemView } from "./item-view";
 
@@ -57,7 +58,14 @@ export function PendingNote() {
   );
 }
 
-export function FailedBody({ warnings }: { warnings: readonly string[] }) {
+export function FailedBody({
+  warnings,
+  rejectedNote,
+}: {
+  warnings: readonly string[];
+  /** Set when the failed run was already rejected in review. */
+  rejectedNote?: { note: string | null };
+}) {
   return (
     <div className="flex gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
       <RotateCcw aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
@@ -73,6 +81,11 @@ export function FailedBody({ warnings }: { warnings: readonly string[] }) {
             ))}
           </ul>
         ) : null}
+        {rejectedNote ? (
+          <p className="text-xs text-muted-foreground">
+            Rejected on review{rejectedNote.note ? `: ${rejectedNote.note}` : "."}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -86,6 +99,8 @@ interface FieldCardProps {
 
 export function FieldCard({ field, result, onOpen }: FieldCardProps) {
   const titleId = `field-${field.name}`;
+  const body = fieldBody(result);
+  const hidden = body === "rejected";
   return (
     <Card aria-labelledby={titleId} role="group">
       <CardHeader>
@@ -93,9 +108,9 @@ export function FieldCard({ field, result, onOpen }: FieldCardProps) {
           <CardTitle as="h2" id={titleId} className="text-base">
             {field.label}
           </CardTitle>
-          {result ? <StatusChip status={result.status} /> : null}
+          {result && !hidden ? <StatusChip status={result.status} /> : null}
           <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-            {result && result.review_status !== "rejected" && lowConfidenceCount(result) > 0 ? (
+            {result && !hidden && lowConfidenceCount(result) > 0 ? (
               <span className="text-xs text-muted-foreground">
                 {plural(lowConfidenceCount(result), "low-confidence item")}
               </span>
@@ -105,35 +120,38 @@ export function FieldCard({ field, result, onOpen }: FieldCardProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        {!result ? (
+        {result && body === "items" ? (
+          <>
+            {isPending(result) ? <PendingNote /> : null}
+            <ul className="space-y-3">
+              {result.items.map((item, i) => (
+                <ItemView
+                  key={`${item.section}-${item.page}-${i}`}
+                  field={field.name}
+                  item={item}
+                  index={i}
+                  reviewed={!isPending(result)}
+                  onOpen={(el) => onOpen(item, el)}
+                />
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {body === "missing" ? (
           <p className="text-sm text-muted-foreground">
             No result for this field yet. It has not been extracted for this document.
           </p>
-        ) : result.review_status === "rejected" ? (
-          <RejectedBody note={result.review_note} />
-        ) : result.status === "failed" ? (
-          <FailedBody warnings={result.warnings} />
-        ) : result.status === "not_found" || result.items.length === 0 ? (
-          <NotFoundBody label={field.label} />
-        ) : (
-          <>
-            {result.review_status === "needs_review" ? <PendingNote /> : null}
-            <ul className="space-y-3">
-            {result.items.map((item, i) => (
-              <ItemView
-                key={`${item.section}-${item.page}-${i}`}
-                field={field.name}
-                item={item}
-                index={i}
-                reviewed={result.review_status !== "needs_review"}
-                onOpen={(el) => onOpen(item, el)}
-              />
-            ))}
-            </ul>
-          </>
-        )}
-        {result && result.review_status !== "rejected" ? <DroppedNote count={result.rejected} /> : null}
-        {result?.review_note && result.review_status !== "rejected" ? (
+        ) : null}
+        {result && body === "failed" ? (
+          <FailedBody
+            warnings={result.warnings}
+            rejectedNote={result.review_status === "rejected" ? { note: result.review_note } : undefined}
+          />
+        ) : null}
+        {result && body === "rejected" ? <RejectedBody note={result.review_note} /> : null}
+        {body === "not_found" ? <NotFoundBody label={field.label} /> : null}
+        {result && !hidden ? <DroppedNote count={result.rejected} /> : null}
+        {result?.review_note && !hidden && body !== "failed" ? (
           <p className="text-xs text-muted-foreground">
             Reviewer note: <span className="text-foreground/80">{result.review_note}</span>
           </p>
