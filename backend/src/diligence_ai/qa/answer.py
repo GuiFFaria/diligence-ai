@@ -1,6 +1,6 @@
 import re
-from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from diligence_ai.llm.base import LLMProvider
@@ -47,35 +47,103 @@ def _tidy(text: str) -> str:
     return re.sub(r"\s+([.,;:])", r"\1", text).strip()
 
 
-def answer_question(
-    question: str,
-    retrieve: Callable[[str], list[Hit]],
-    provider: LLMProvider,
-    *,
-    screen_with_model: bool = True,
-    check_conflicts: bool = True,
-) -> Answer:
-    retrieved = retrieve(question)
-    hits, excluded = screen_hits(retrieved, provider, use_model=screen_with_model)
-    warnings = []
-    if excluded:
-        warnings.append(
-            f"{excluded} retrieved passage(s) contained instruction-like text and were excluded "
-            "from the answer. Review the source documents."
-        )
-    if not hits:
-        return _not_found(warnings)
+@dataclass(frozen=True)
+class Status:
+    """A pipeline stage has started: retrieving, screening, answering, checking_conflicts."""
 
-    user = f"Sources:\n\n{format_sources(hits)}\n\nQuestion: {question}"
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        # The conflict check is independent of the answer, so run them side by side.
-        pending = (
-            pool.submit(detect_conflicts, question, hits, provider)
-            if check_conflicts and len(hits) > 1
-            else None
-        )
-        raw = provider.chat(SYSTEM_PROMPT, user).strip()
-        conflicts = pending.result() if pending else []
+    stage: str
+
+
+@dataclass(frozen=True)
+class Token:
+    """Draft answer text. Never authoritative: only the closing Final is."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Final:
+    answer: Answer
+
+
+Event = Status | Token | Final
+
+
+class _Draft:
+    """Turns raw model chunks into the draft text a streaming client may display.
+
+    The draft is a best-effort preview; `_finalise` stays the only source of truth. Two
+    leaks are closed up front, so the preview rarely needs correcting:
+    - A reply that starts with NOT_FOUND is never shown: the first few characters are held back
+      until they can be told apart from the token.
+    - A `[n]` marker is held until its closing bracket, then dropped when `n` is not a source.
+    """
+
+    def __init__(self, source_count: int) -> None:
+        self._sources = source_count
+        self._deciding = True
+        self._suppressed = False
+        self._head = ""
+        self._marker = ""  # an open "[" or "[12" waiting for its "]"
+
+    @property
+    def suppressed(self) -> bool:
+        return self._suppressed
+
+    def feed(self, chunk: str) -> str:
+        if self._suppressed:
+            return ""
+        if self._deciding:
+            self._head += chunk
+            probe = self._head.lstrip().upper()
+            if probe.startswith(NOT_FOUND_TOKEN):
+                self._suppressed = True
+                return ""
+            if NOT_FOUND_TOKEN.startswith(probe):
+                return ""  # still could become NOT_FOUND
+            self._deciding = False
+            chunk, self._head = self._head.lstrip(), ""
+        return self._filter(chunk)
+
+    def flush(self) -> str:
+        if self._suppressed:
+            return ""
+        out = ""
+        if self._deciding:
+            self._deciding = False
+            out = self._filter(self._head.lstrip())
+        out += self._marker
+        self._marker = ""
+        return out
+
+    def _filter(self, text: str) -> str:
+        out: list[str] = []
+        for ch in text:
+            if not self._marker:
+                if ch == "[":
+                    self._marker = ch
+                else:
+                    out.append(ch)
+            elif ch.isdigit():
+                self._marker += ch
+            elif ch == "]" and len(self._marker) > 1:
+                if 1 <= int(self._marker[1:]) <= self._sources:
+                    out.append(self._marker + ch)
+                self._marker = ""
+            else:
+                out.append(self._marker)
+                self._marker = ""
+                if ch == "[":
+                    self._marker = ch
+                else:
+                    out.append(ch)
+        return "".join(out)
+
+
+def _finalise(
+    raw: str, hits: list[Hit], conflicts: list[Conflict] | None, warnings: list[str]
+) -> Answer:
+    """Validate the model's raw reply. Shared by `/ask` and `/ask/stream`."""
     if raw.upper().startswith(NOT_FOUND_TOKEN):
         return _not_found(warnings)
 
@@ -104,3 +172,115 @@ def answer_question(
     return Answer(
         text=_tidy(text), found=True, citations=citations, warnings=warnings, conflicts=conflicts
     )
+
+
+def _events(
+    question: str,
+    retrieve: Callable[[str], list[Hit]],
+    provider: LLMProvider,
+    *,
+    stream: bool,
+    screen_with_model: bool,
+    check_conflicts: bool,
+) -> Iterator[Event]:
+    """The one pipeline behind both endpoints; `stream` only changes how the model is called.
+
+    Order is fixed: retrieve, screen, and only then generate, so a passage excluded as an
+    injection never reaches the prompt. Exceptions from the provider propagate to the caller.
+    """
+    yield Status("retrieving")
+    retrieved = retrieve(question)
+    yield Status("screening")
+    hits, excluded = screen_hits(retrieved, provider, use_model=screen_with_model)
+    warnings = []
+    if excluded:
+        warnings.append(
+            f"{excluded} retrieved passage(s) contained instruction-like text and were excluded "
+            "from the answer. Review the source documents."
+        )
+    if not hits:
+        yield Final(_not_found(warnings))
+        return
+
+    user = f"Sources:\n\n{format_sources(hits)}\n\nQuestion: {question}"
+    pool = ThreadPoolExecutor(max_workers=1)
+    chunks: Iterator[str] | None = None
+    try:
+        def start_conflicts() -> Future[list[Conflict] | None] | None:
+            if check_conflicts and len(hits) > 1:
+                return pool.submit(detect_conflicts, question, hits, provider)
+            return None
+
+        # The conflict check is independent of the answer, so run them side by side. When
+        # streaming, it starts once the reply is known not to be NOT_FOUND (first visible text)
+        # instead of before the request: a local Ollama serves one request at a time by
+        # default, so a conflict call queued ahead of the answer would delay the first token by
+        # the whole check, and on a refusal the result would be thrown away anyway.
+        pending = None if stream else start_conflicts()
+        yield Status("answering")
+        parts: list[str] = []
+        draft = _Draft(len(hits))
+        chunks = (
+            provider.chat_stream(SYSTEM_PROMPT, user)
+            if stream
+            else iter([provider.chat(SYSTEM_PROMPT, user)])
+        )
+        for chunk in chunks:
+            parts.append(chunk)
+            if shown := draft.feed(chunk):
+                if stream and pending is None:
+                    pending = start_conflicts()
+                yield Token(shown)
+        if shown := draft.flush():
+            yield Token(shown)
+        if stream and pending is None and not draft.suppressed:
+            pending = start_conflicts()
+        if pending is not None and not pending.done():
+            yield Status("checking_conflicts")
+        conflicts = pending.result() if pending else []
+    finally:
+        # On early exit (client gone) stop generating and do not wait for the conflict call.
+        if chunks is not None and hasattr(chunks, "close"):
+            chunks.close()
+        pool.shutdown(wait=False, cancel_futures=True)
+    yield Final(_finalise("".join(parts).strip(), hits, conflicts, warnings))
+
+
+def stream_answer(
+    question: str,
+    retrieve: Callable[[str], list[Hit]],
+    provider: LLMProvider,
+    *,
+    screen_with_model: bool = True,
+    check_conflicts: bool = True,
+) -> Iterator[Event]:
+    """Like `answer_question`, but yields progress and draft text, ending with the Final."""
+    return _events(
+        question,
+        retrieve,
+        provider,
+        stream=True,
+        screen_with_model=screen_with_model,
+        check_conflicts=check_conflicts,
+    )
+
+
+def answer_question(
+    question: str,
+    retrieve: Callable[[str], list[Hit]],
+    provider: LLMProvider,
+    *,
+    screen_with_model: bool = True,
+    check_conflicts: bool = True,
+) -> Answer:
+    for event in _events(
+        question,
+        retrieve,
+        provider,
+        stream=False,
+        screen_with_model=screen_with_model,
+        check_conflicts=check_conflicts,
+    ):
+        if isinstance(event, Final):
+            return event.answer
+    raise AssertionError("pipeline ended without a final answer")

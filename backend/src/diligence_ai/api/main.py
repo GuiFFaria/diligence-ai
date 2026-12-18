@@ -6,16 +6,18 @@ from typing import Any, Literal
 import httpx
 import psycopg
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from diligence_ai import documents as docs
+from diligence_ai.api import streaming
 from diligence_ai.db import connect, init_schema
 from diligence_ai.extraction import store
 from diligence_ai.extraction.schemas import FIELDS
 from diligence_ai.ingestion import upload
 from diligence_ai.ingestion.pipeline import process_document
 from diligence_ai.llm.ollama import OllamaProvider
-from diligence_ai.qa.answer import Answer, answer_question
+from diligence_ai.qa.answer import Answer, answer_question, stream_answer
 from diligence_ai.retrieval.search import search
 
 log = logging.getLogger(__name__)
@@ -59,6 +61,31 @@ def ask(req: AskRequest) -> Answer:
             )
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="LLM backend unavailable") from exc
+
+
+def _ask_events(req: AskRequest):
+    provider = OllamaProvider()
+    try:
+        with connect() as conn:
+            yield from stream_answer(
+                req.question,
+                lambda q: search(conn, provider, q, "hybrid", req.k),
+                provider,
+            )
+    finally:
+        if close := getattr(provider, "close", None):
+            close()
+
+
+@app.post("/ask/stream")
+async def ask_stream(req: AskRequest) -> StreamingResponse:
+    """Same pipeline as `/ask`, as Server-Sent Events. See the README for the protocol."""
+    events = streaming.event_stream(lambda: _ask_events(req))
+    return StreamingResponse(
+        streaming.run_in_thread(events),
+        media_type="text/event-stream",
+        headers=streaming.SSE_HEADERS,
+    )
 
 
 ReviewStatus = Literal["needs_review", "auto_accepted", "accepted", "rejected"]
