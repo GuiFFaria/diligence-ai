@@ -86,4 +86,10 @@ describe("queueReducer", () => {
   it("remembers the status of a failed first load", () => {
     expect(queueReducer(initialQueue, { type: "load-fail", status: 500 }).loadError).toBe(500);
   });
+
+  it("also keeps a result that was reviewed elsewhere out of an older refresh", () => {
+    const refreshing = queueReducer(loaded([1, 2]), { type: "load-start" });
+    const replaced = queueReducer(refreshing, { type: "replace", result: make(1, { review_status: "accepted" }) });
+    expect(queueReducer(replaced, { type: "load-ok", items: [make(1), make(2)] }).items.map((i) => i.id)).toEqual([2]);
+  });
 });

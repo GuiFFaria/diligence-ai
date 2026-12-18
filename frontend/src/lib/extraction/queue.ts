@@ -70,7 +70,7 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
       const pending = action.type === "confirmed" ? without(state.pending, result.id) : state.pending;
       const keep = result.review_status === "needs_review";
       const settled: QueueState["settled"] =
-        action.type === "confirmed" && !keep ? { ...state.settled, [result.id]: true } : state.settled;
+        !keep ? { ...state.settled, [result.id]: true } : state.settled;
       const exists = state.items.some((i) => i.id === result.id);
       const items = keep
         ? exists
