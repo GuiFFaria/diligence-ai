@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS documents (
     ingested_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Rows created before uploads existed were ingested synchronously, so they default to 'ready'.
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ready'
+    CHECK (status IN ('processing', 'ready', 'failed'));
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS error TEXT;
+
 CREATE TABLE IF NOT EXISTS chunks (
     id SERIAL PRIMARY KEY,
     document_id INT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,

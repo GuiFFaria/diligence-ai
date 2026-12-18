@@ -4,12 +4,16 @@ from datetime import datetime
 from typing import Any, Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException
+import psycopg
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
+from diligence_ai import documents as docs
 from diligence_ai.db import connect, init_schema
 from diligence_ai.extraction import store
 from diligence_ai.extraction.schemas import FIELDS
+from diligence_ai.ingestion import upload
+from diligence_ai.ingestion.pipeline import process_document
 from diligence_ai.llm.ollama import OllamaProvider
 from diligence_ai.qa.answer import Answer, answer_question
 from diligence_ai.retrieval.search import search
@@ -22,6 +26,9 @@ async def lifespan(_: FastAPI):
     # Bring an existing database up to the current schema (idempotent).
     try:
         init_schema()
+        with connect() as conn:
+            if count := docs.fail_interrupted(conn):
+                log.warning("marked %d interrupted document(s) as failed", count)
     except Exception:
         log.exception("Could not initialise the schema; database endpoints will fail")
     yield
@@ -70,10 +77,15 @@ class ReviewRequest(BaseModel):
         return (v or "").strip() or None
 
 
+DocumentStatus = Literal["processing", "ready", "failed"]
+
+
 class DocumentOut(BaseModel):
     id: int
     name: str
     kind: str
+    status: DocumentStatus
+    error: str | None
     ingested_at: datetime
     chunks: int
 
@@ -108,17 +120,85 @@ class FieldOut(BaseModel):
 
 
 @app.get("/documents", response_model=list[DocumentOut])
-def documents() -> list[dict]:
+def list_documents() -> list[dict]:
     with connect() as conn:
-        rows = conn.execute(
-            "SELECT d.id, d.name, d.kind, d.ingested_at, count(c.id)"
-            " FROM documents d LEFT JOIN chunks c ON c.document_id = d.id"
-            " GROUP BY d.id ORDER BY d.name"
-        ).fetchall()
-    return [
-        {"id": r[0], "name": r[1], "kind": r[2], "ingested_at": r[3], "chunks": r[4]}
-        for r in rows
-    ]
+        return docs.list_documents(conn)
+
+
+@app.get("/documents/{document_id}", response_model=DocumentOut)
+def get_document(document_id: int) -> dict:
+    with connect() as conn:
+        found = docs.get_document(conn, document_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return found
+
+
+@app.post("/documents", response_model=DocumentOut, status_code=202)
+def upload_document(
+    file: UploadFile, request: Request, background: BackgroundTasks
+) -> dict:
+    """Validate and store a PDF or HTML file, then ingest it in the background.
+
+    Poll `GET /documents/{id}` until `status` is `ready` or `failed`.
+    """
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > upload.max_bytes() + 64 * 1024:
+        raise HTTPException(status_code=413, detail=f"File exceeds the {upload.max_mb()} MB limit")
+    try:
+        stored = upload.save_upload(file.filename, file.file)
+    except upload.UploadError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+    final = str(stored.final_path)
+    replaced: list[str] = []
+    try:
+        with connect() as conn:
+            clashes = docs.conflicts(conn, final, stored.name)
+            for doc_id, status, source, name in clashes:
+                if status != "failed":
+                    same = source == final
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"This file was already uploaded as document {doc_id}"
+                            if same
+                            else f"A different document named '{name}' exists (id {doc_id}); "
+                            "rename the file or delete that document first"
+                        ),
+                    )
+            for doc_id, _, source, _ in clashes:  # a failed attempt is replaced by the retry
+                docs.delete(conn, doc_id)
+                replaced.append(source)
+            doc_id = docs.create_processing(conn, stored.name, final, stored.kind)
+            conn.commit()
+            stored.tmp_path.replace(stored.final_path)
+            created = docs.get_document(conn, doc_id)
+    except psycopg.errors.UniqueViolation as exc:  # lost a race with an identical upload
+        raise HTTPException(status_code=409, detail="This file is already being uploaded") from exc
+    finally:
+        stored.tmp_path.unlink(missing_ok=True)
+    for source in replaced:
+        if source != final:
+            upload.remove_stored_file(source)
+    background.add_task(process_document, doc_id, final)
+    return created
+
+
+@app.delete("/documents/{document_id}", status_code=204)
+def delete_document(document_id: int) -> None:
+    """Remove a document, its chunks, its extractions and the stored upload."""
+    with connect() as conn:
+        try:
+            deleted = docs.delete(conn, document_id)
+        except docs.NotFound as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        except docs.StillProcessing as exc:
+            raise HTTPException(
+                status_code=409, detail="The document is still being processed; try again shortly"
+            ) from exc
+        conn.commit()
+    upload.remove_stored_file(deleted.source_path)
 
 
 @app.get("/extractions", response_model=list[ExtractionOut])
