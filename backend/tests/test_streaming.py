@@ -128,9 +128,34 @@ def test_invented_citation_is_filtered_from_the_draft_and_corrected_in_final() -
 def test_final_overrides_a_draft_that_cites_nothing_valid() -> None:
     llm = FakeLLM("Revenue grew [9].")
     events = run(llm)
-    assert draft(events) != ""  # the draft was shown...
-    answer = final(events)  # ...and final corrects it
+    assert draft(events) == ""  # nothing was shown, so there is nothing to withdraw
+    answer = final(events)
     assert not answer.found and answer.text == NOT_FOUND_MESSAGE and answer.citations == []
+
+
+def test_draft_is_held_until_the_first_valid_citation_then_released_whole() -> None:
+    for chunk_size in (1, 5, 100):
+        llm = FakeLLM("Loans total $40 million [2] and more.")
+        llm.stream_chunk_size = chunk_size
+        events = run(llm)
+        tokens = [e.text for e in events if isinstance(e, Token)]
+        assert "[2]" in tokens[0]  # the first text shown already carries a citation
+        assert draft(events) == "Loans total $40 million [2] and more."
+
+
+def test_an_answer_that_never_cites_shows_no_draft_and_skips_the_conflict_check() -> None:
+    llm = FakeLLM("Revenue grew strongly with no citation at all.")
+    llm.stream_chunk_size = 3
+    events = run(llm)
+    assert draft(events) == "" and not final(events).found
+    assert llm.conflict_calls == []
+
+
+def test_an_invented_citation_does_not_release_the_draft() -> None:
+    llm = FakeLLM("Revenue grew [9] and then [1] confirmed it.")
+    llm.stream_chunk_size = 2
+    events = run(llm)
+    assert draft(events) == "Revenue grew  and then [1] confirmed it."
 
 
 def test_literal_brackets_that_are_not_markers_pass_through() -> None:
@@ -259,7 +284,8 @@ def test_endpoint_streams_events_and_final_matches_ask(env: Env) -> None:
 
 
 def test_endpoint_mid_stream_failure_becomes_an_error_event(env: Env) -> None:
-    env.llm.stream_fail_after = 2
+    env.llm.reply = "Loans [2] total $40 million."  # cites early, so tokens flow before the cut
+    env.llm.stream_fail_after = 3
     resp = TestClient(main.app).post("/ask/stream", json={"question": "What debt?"})
     assert resp.status_code == 200
     events = parse_sse(resp.text)
