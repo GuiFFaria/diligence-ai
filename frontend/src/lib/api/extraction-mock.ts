@@ -1,7 +1,7 @@
 import { ApiError } from "./errors";
+import { settleDocuments, storedDocuments } from "./documents-store";
 import {
   STALE_FIXTURE_ID,
-  documentFixtures,
   extractionFixtures,
   fieldFixtures,
 } from "./extraction-fixtures";
@@ -44,7 +44,14 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 
 export async function mockDocuments(signal?: AbortSignal): Promise<DocumentInfo[]> {
   await wait(MOCK_READ_MS, signal);
-  return structuredClone(documentFixtures);
+  // Shared with the Data room mock, so uploaded documents show up here once they are ready.
+  settleDocuments(Date.now());
+  return storedDocuments().map((d) => ({ ...d.info }));
+}
+
+/** Deleting a document removes its extractions (and so its review items), as the server does. */
+export function dropMockExtractionsFor(documentName: string): void {
+  store = store.filter((e) => e.document !== documentName);
 }
 
 export async function mockFields(signal?: AbortSignal): Promise<FieldInfo[]> {

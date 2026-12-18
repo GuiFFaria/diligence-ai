@@ -19,7 +19,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Ask", href: "/", icon: MessageSquareText },
-  { label: "Data room", href: "/data-room", icon: FolderOpen, soon: true },
+  { label: "Data room", href: "/data-room", icon: FolderOpen },
   { label: "Extraction", href: "/extraction", icon: FileSearch },
   { label: "Review queue", href: "/review", icon: ListChecks, queueCount: true },
   { label: "Evals", href: "/evals", icon: Scale, soon: true },

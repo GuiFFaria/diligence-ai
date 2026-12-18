@@ -1,8 +1,8 @@
 # diligence-ai frontend
 
 Next.js (App Router) + TypeScript + Tailwind + shadcn/ui + beUI motion components.
-Ships three screens: **Ask** (questions with clickable citations, conflict and warning
-callouts, a not-found state), **Extraction** (the four extracted fields per document, with
+Ships four screens: **Ask** (questions with clickable citations, conflict and warning
+callouts, a not-found state), **Data room** (upload, watch processing, delete), **Extraction** (the four extracted fields per document, with
 verbatim quotes and confidence) and **Review queue** (accept or reject results the model
 was unsure about).
 
@@ -110,6 +110,62 @@ NEXT_PUBLIC_API_MODE=live
 
 Reviewing in live mode writes real decisions and the API has no way to undo one, so use a
 throwaway database if you want to try accept / reject.
+
+## Data room
+
+`/data-room` is where documents come in: drag files onto the drop area or use **Choose files**
+(a real button and file input, so it works from the keyboard). PDF, HTM and HTML, several at
+once, each with its own row and progress.
+
+- **Checks.** The browser rejects a wrong extension, an empty file or one over 30 MB at once
+  (`src/lib/documents/validate.ts`). That is only for fast feedback: the server is the source of
+  truth, so its 415 / 413 / 400 / 409 / 422 / 502 answers are shown too, in plain words
+  (`src/lib/documents/messages.ts`; for a `409` the backend's own `detail` is shown, since it names
+  the existing document and says whether the content or only the name matched). A refused file
+  never affects the others.
+- **Progress.** Uploads use XHR (`src/lib/api/upload-xhr.ts`) because `fetch` has no upload
+  progress.
+- **Processing.** After the `202` the document is `processing`. One poller
+  (`src/lib/documents/poller.ts`) reloads `GET /documents` while anything is processing, with
+  backoff (1.5 s, 2 s, 3 s, 5 s, then every 8 s), pauses while the tab is hidden, tolerates a few
+  failed checks before showing "lost contact" with a Refresh button, and stops on unmount.
+  Status changes are announced in a polite live region; status is always text plus icon.
+- **Retry.** A `failed` document shows the server's `error` and a Retry button. The File is kept in
+  memory for the session, so Retry re-uploads it (the server replaces a failed document with the
+  same name). After a reload the file is gone: Retry says so and opens the picker.
+- **Delete.** A confirmation dialog says what is removed (document, passages, extractions and
+  review decisions, stored file) and that it cannot be undone. `409` (still processing) is shown
+  in the dialog as "try again shortly"; `404` removes the row. After a delete the review queue is
+  reloaded so the count in the nav is right.
+- Ready documents link to **Extraction** (`/extraction?document=<name>`, preselected). Only
+  `ready` documents are offered on the Extraction screen.
+
+### Mock behaviours
+
+Mock mode (the default) keeps documents in memory (`src/lib/api/documents-mock.ts`), shared with
+the Extraction screen, so an uploaded document shows up there once it is ready. Reloading resets.
+
+| To see | Do this |
+| --- | --- |
+| Upload progress, then processing, then ready | Upload any small `.pdf` / `.html` (ready after about 6.5 s) |
+| Failed with an error and Retry | Upload a file whose name contains `fail`, e.g. `scan-fail.pdf` (fails after about 4 s; Retry fails again) |
+| 415 wrong type | Pick a `.txt` (blocked in the browser first); the mock itself also answers 415 |
+| 413 too large | A file over 30 MB |
+| 400 empty | An empty `.pdf` |
+| 409 same content | Upload the same file twice (same name and size) |
+| 409 same name, different content | Upload another file with the same name, or the same name as a seeded one (`ford-10k.htm`) |
+| 502 | A file whose name contains `502` |
+| 409 on delete | Delete `acme-credit-agreement` (seeded, stays `processing`) |
+| Empty state | Delete all documents |
+| Retry replaces a failed document | Retry `scan-fail.pdf` after it failed |
+
+### Live mode
+
+Documents go through same-origin proxies (`/api/documents`, `/api/documents/[id]`), built on
+`src/lib/api/proxy.ts`. The upload is streamed to the backend without buffering (`duplex: "half"`,
+5 minute timeout) and status and body pass through untouched. Set `NEXT_PUBLIC_API_MODE=live`
+with the backend on port 8010 and Ollama running; with Ollama stopped an upload ends `failed`
+with an explanation, which is a useful state to demo.
 
 ## Saved conversations
 
