@@ -1,0 +1,45 @@
+{
+  "note": "Documents beyond the three 10-Ks. Fetched by scripts/download_data.py into data/raw/ (git-ignored). Never commit the files.",
+  "documents": [
+    {
+      "name": "v2x-credit-agreement.htm",
+      "kind": "credit_agreement",
+      "issuer": "V2X, Inc.",
+      "form": "EX-10.1 to 8-K",
+      "filed": "2023-03-02",
+      "url": "https://www.sec.gov/Archives/edgar/data/1601548/000160154823000014/creditagreement.htm"
+    },
+    {
+      "name": "seagate-credit-agreement.htm",
+      "kind": "credit_agreement",
+      "issuer": "Seagate Technology Holdings plc",
+      "form": "EX-10.1 to 8-K",
+      "filed": "2025-02-03",
+      "url": "https://www.sec.gov/Archives/edgar/data/1137789/000113778925000023/seagate-creditagreementedg.htm"
+    },
+    {
+      "name": "hgv-credit-agreement.htm",
+      "kind": "credit_agreement",
+      "issuer": "Hilton Grand Vacations Inc.",
+      "form": "EX-10.1 to 8-K",
+      "filed": "2023-08-03",
+      "url": "https://www.sec.gov/Archives/edgar/data/1674168/000162828023027131/exhibit101.htm"
+    },
+    {
+      "name": "berkshire-2023-annual-report.pdf",
+      "kind": "pdf_annual_report",
+      "issuer": "Berkshire Hathaway Inc.",
+      "form": "Annual report PDF (issuer site)",
+      "filed": "2024-02-24",
+      "url": "https://www.berkshirehathaway.com/2023ar/2023ar.pdf"
+    },
+    {
+      "name": "tesla-q3-2024-update.pdf",
+      "kind": "pdf_presentation",
+      "issuer": "Tesla, Inc.",
+      "form": "Quarterly update deck PDF (issuer site)",
+      "filed": "2024-10-23",
+      "url": "https://digitalassets.tesla.com/tesla-contents/image/upload/IR/TSLA-Q3-2024-Update.pdf"
+    }
+  ]
+}

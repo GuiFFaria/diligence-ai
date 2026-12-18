@@ -1,9 +1,14 @@
-"""Download the latest 10-K for a few public companies from SEC EDGAR into data/raw.
+"""Download the sample data room into data/raw.
+
+1. The latest 10-K for a few public companies from SEC EDGAR.
+2. Every document in data/manifest.json (credit agreements, PDFs): name, source URL,
+   form and filing date are committed, the files are not.
 
 SEC asks automated clients to identify themselves. Set SEC_USER_AGENT to
-"<app name> <contact email>" if the default is rejected.
+"<app name> <contact email>" if the default is rejected. It is only sent to sec.gov.
 """
 
+import json
 import os
 import sys
 import time
@@ -17,7 +22,10 @@ COMPANIES = {
     "boeing": "0000012927",
 }
 UA = os.environ.get("SEC_USER_AGENT", "diligence-ai-research-script")
-OUT = Path(__file__).resolve().parent.parent / "data" / "raw"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "raw"
+MANIFEST = ROOT / "data" / "manifest.json"
+BROWSER_UA = "Mozilla/5.0 (compatible; diligence-ai-research-script)"
 
 
 def latest_10k(client: httpx.Client, cik: str) -> tuple[str, str, str]:
@@ -39,9 +47,30 @@ def latest_10k(client: httpx.Client, cik: str) -> tuple[str, str, str]:
     raise LookupError(f"No 10-K found for CIK {cik}")
 
 
+def fetch_manifest(client: httpx.Client) -> None:
+    for entry in json.loads(MANIFEST.read_text())["documents"]:
+        target = OUT / entry["name"]
+        if target.exists():
+            print(f"skip {target.name}")
+            continue
+        # Only SEC gets the identifying User-Agent; other hosts get a generic one.
+        headers = {"User-Agent": UA if "sec.gov" in entry["url"] else BROWSER_UA}
+        try:
+            resp = client.get(entry["url"], headers=headers)
+            resp.raise_for_status()
+        except httpx.HTTPError as exc:
+            print(f"FAILED {entry['name']}: {exc}", file=sys.stderr)
+            continue
+        target.write_bytes(resp.content)
+        print(f"{entry['issuer']} {entry['form']} filed {entry['filed']} -> {target.name} "
+              f"({len(resp.content) // 1024} KB)")
+        time.sleep(0.5)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(headers={"User-Agent": UA}, timeout=60, follow_redirects=True) as client:
+    with httpx.Client(headers={"User-Agent": UA}, timeout=120, follow_redirects=True) as client:
+        fetch_manifest(client)
         for slug, cik in COMPANIES.items():
             target = OUT / f"{slug}-10k.htm"
             if target.exists():
