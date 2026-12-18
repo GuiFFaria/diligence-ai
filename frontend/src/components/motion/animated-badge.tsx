@@ -195,13 +195,10 @@ export function AnimatedBadge({
             >
               {/* The spinner turns even under reduced motion: it is the only sign that work is ongoing. */}
               {status === "loading" && !icon ? (
-                <motion.span
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                  className="inline-flex"
-                >
+                // CSS keeps turning on its own; the motion `repeat` version stopped at 360deg and froze.
+                <span className="inline-flex animate-spin">
                   <Icon className={ICON_CLASS[size]} />
-                </motion.span>
+                </span>
               ) : (
                 (icon ?? <Icon className={ICON_CLASS[size]} />)
               )}
