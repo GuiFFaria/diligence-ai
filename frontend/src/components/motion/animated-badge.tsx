@@ -193,7 +193,8 @@ export function AnimatedBadge({
               exit={reduce ? REST_EXIT : "exit"}
               className="col-start-1 row-start-1 inline-flex items-center justify-center"
             >
-              {status === "loading" && !reduce && !icon ? (
+              {/* The spinner turns even under reduced motion: it is the only sign that work is ongoing. */}
+              {status === "loading" && !icon ? (
                 <motion.span
                   animate={{ rotate: 360 }}
                   transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
