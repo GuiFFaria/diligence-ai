@@ -321,3 +321,17 @@ def test_list_reports_status_and_chunk_counts(db) -> None:
     post("pytest-list.html", HTML)
     row = next(d for d in client.get("/documents").json() if d["name"] == "pytest-list")
     assert row["status"] == "ready" and row["chunks"] >= 1 and row["kind"] == "html"
+
+
+def test_failure_to_store_the_file_does_not_leave_a_stuck_processing_row(
+    db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken_replace(self, target):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "replace", broken_replace)
+    res = post("pytest-nospace.pdf", make_pdf())
+    assert res.status_code == 500
+    row = next(d for d in docs.list_documents(db) if d["name"] == "pytest-nospace")
+    assert row["status"] == "failed"
+    assert client.delete(f"/documents/{row['id']}").status_code == 204

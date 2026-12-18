@@ -172,7 +172,13 @@ def upload_document(
                 replaced.append(source)
             doc_id = docs.create_processing(conn, stored.name, final, stored.kind)
             conn.commit()
-            stored.tmp_path.replace(stored.final_path)
+            try:
+                stored.tmp_path.replace(stored.final_path)
+            except OSError as exc:
+                log.exception("could not store upload for document %d", doc_id)
+                docs.mark_failed(conn, doc_id, f"Could not store the file: {exc.strerror}")
+                conn.commit()
+                raise HTTPException(status_code=500, detail="Could not store the file") from exc
             created = docs.get_document(conn, doc_id)
     except psycopg.errors.UniqueViolation as exc:  # lost a race with an identical upload
         raise HTTPException(status_code=409, detail="This file is already being uploaded") from exc
