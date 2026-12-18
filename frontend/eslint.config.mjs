@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored beUI components; fail the React Compiler lint rules upstream.
+    "src/components/motion/**",
   ]),
 ]);
 
