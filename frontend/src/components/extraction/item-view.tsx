@@ -17,13 +17,28 @@ export function ItemMeta({ item }: { item: Pick<ExtractedItem, "document" | "sec
 }
 
 /** Plain-language reasons a low-confidence item needs a closer look. */
-export function FlagList({ flags, className }: { flags: readonly string[]; className?: string }) {
+export function FlagList({
+  flags,
+  className,
+  reviewed = false,
+}: {
+  flags: readonly string[];
+  className?: string;
+  /** A person already checked this result, so the flags read as a note, not a warning. */
+  reviewed?: boolean;
+}) {
   const texts = flagTexts(flags);
   if (texts.length === 0) return null;
   return (
     <ul className={cn("space-y-1.5", className)} aria-label="Why this needs a closer look">
       {texts.map((text) => (
-        <li key={text} className="flex gap-2 text-[13px] leading-snug text-amber-800 dark:text-amber-300">
+        <li
+          key={text}
+          className={cn(
+            "flex gap-2 text-[13px] leading-snug",
+            reviewed ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300",
+          )}
+        >
           <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span>{text}</span>
         </li>
@@ -38,11 +53,13 @@ interface ItemViewProps {
   /** Shorten the quote and offer the context panel. Without it the quote is shown in full. */
   onOpen?: (trigger: HTMLElement) => void;
   index?: number;
+  /** The result was accepted (by a person or automatically): low confidence is shown calmly. */
+  reviewed?: boolean;
 }
 
-export function ItemView({ field, item, onOpen, index }: ItemViewProps) {
+export function ItemView({ field, item, onOpen, index, reviewed = false }: ItemViewProps) {
   const { headline, rows } = summarizeItem(field, item.data);
-  const low = item.confidence === "low";
+  const low = item.confidence === "low" && !reviewed;
   return (
     <li
       className={cn(
@@ -95,7 +112,13 @@ export function ItemView({ field, item, onOpen, index }: ItemViewProps) {
         </figcaption>
       </figure>
 
-      {low ? <FlagList flags={item.flags} className="mt-3 border-t border-amber-500/20 pt-3" /> : null}
+      {item.confidence === "low" ? (
+        <FlagList
+          flags={item.flags}
+          reviewed={reviewed}
+          className={cn("mt-3 border-t pt-3", low ? "border-amber-500/20" : "border-border")}
+        />
+      ) : null}
     </li>
   );
 }

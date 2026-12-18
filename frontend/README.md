@@ -62,7 +62,7 @@ the client intact. An unreachable backend is a 502.
 **Extraction** (`/extraction`): pick a document (only `ready` ones are listed) and see
 the four fields with their status, review badge, items, confidence, verbatim quote and
 document / section / page. Low-confidence items explain their `flags` in plain language
-(`src/lib/extraction/flags.ts`). "In context" opens the shared quote panel
+(`src/lib/extraction/flags.ts`). The page shows validated information: accepted and auto-accepted results in full (low-confidence flags read as a calm note, since a person checked), results still awaiting review with a "not yet validated" note, and rejected results as a placeholder without their items. "In context" opens the shared quote panel
 (`components/shared/passage-panel.tsx`, also used by Ask). "N unverifiable items dropped" is
 the backend's `rejected` count.
 
