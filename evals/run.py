@@ -8,6 +8,8 @@ Questions are reported in subsets: the original 10-K questions (no `split` key),
 generalisation questions about credit agreements and PDFs, split into `gen_dev` (used while
 tuning) and `gen_holdout` (not looked at until the end). All questions search the whole
 corpus, so adding documents also makes the original questions harder; that is intended.
+Hold-out subsets are only printed (and results.md only written) with --reveal-holdout, so
+tuning cannot drift toward them by accident.
 """
 
 import json
@@ -96,12 +98,15 @@ def main() -> None:
         empty = [q["id"] for q in questions if gold_count(conn, q) == 0]
         if empty:
             sys.exit(f"Questions with no relevant chunk in the corpus (fix labels): {empty}")
-        modes = [m for m in sys.argv[1:]] or MODES
+        modes = [m for m in sys.argv[1:] if not m.startswith("--")] or MODES
         results = [evaluate(conn, provider, questions, m) for m in modes]
         gold_sizes = {q["id"]: gold_count(conn, q) for q in questions}
 
+    reveal = "--reveal-holdout" in sys.argv
     lines = []
     for title, pick in SUBSETS:
+        if "hold-out" in title and not reveal:
+            continue
         subset = [q for q in questions if pick(q)]
         if not subset:
             continue
@@ -126,7 +131,7 @@ def main() -> None:
     ]
     report = "\n".join(lines)
     print(report)
-    if modes == MODES:
+    if modes == MODES and reveal:
         (HERE / "results.md").write_text(report + "\n")
 
 
