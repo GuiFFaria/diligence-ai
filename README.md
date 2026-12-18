@@ -118,6 +118,23 @@ Limits, stated plainly:
 - Verbatim checks prove a quote exists, not that the model read it correctly.
 - A 7B model needs about 20 seconds per field, so extraction runs offline, not per request.
 
+### Extraction and review API
+
+| endpoint | purpose |
+|---|---|
+| `GET /documents` | ingested documents with chunk counts |
+| `GET /extraction-fields` | the four extracted fields |
+| `GET /extractions?document=&review_status=` | stored results; `needs_review` is the review queue |
+| `GET /extractions/{id}` | one result with items, quotes and flags |
+| `POST /extractions/{id}/review` | `{"decision": "accept"\|"reject", "note": "...", "extracted_at": "..."}` records a human decision |
+
+Review rules:
+
+- `extracted_at` must be the value the reviewer saw. If the result was re-extracted since, the call returns `409` and nothing is recorded.
+- A failed run cannot be accepted (`409`).
+- Re-running extraction with identical output keeps the human decision. If the output changed, the result returns to `needs_review` and the old decision is kept in `review_history`.
+- The API applies schema updates on startup.
+
 ## Retrieval evals
 36 labeled questions over three 10-Ks (Ford, Hertz, Boeing). A chunk is relevant when it comes
 from the expected filing, matches every regex in the question's `must_match`, matches none in
