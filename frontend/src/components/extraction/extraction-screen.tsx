@@ -47,7 +47,10 @@ function Summary({ results, total }: { results: Extraction[]; total: number }) {
 export function ExtractionScreen() {
   const docs = useResource("documents", (s) => listDocuments(s));
   const fields = useResource("fields", (s) => listFields(s));
-  const [picked, setPicked] = useState<string | null>(null);
+  // The Data room links here with ?document=<name>.
+  const [picked, setPicked] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("document"),
+  );
   const [open, setOpen] = useState<OpenItem | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
 

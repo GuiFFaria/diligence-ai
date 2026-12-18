@@ -1,8 +1,8 @@
 # diligence-ai frontend
 
 Next.js (App Router) + TypeScript + Tailwind + shadcn/ui + beUI motion components.
-Ships three screens: **Ask** (questions with clickable citations, conflict and warning
-callouts, a not-found state), **Extraction** (the four extracted fields per document, with
+Ships four screens: **Ask** (questions with clickable citations, conflict and warning
+callouts, a not-found state), **Data room** (upload, watch processing, delete), **Extraction** (the four extracted fields per document, with
 verbatim quotes and confidence) and **Review queue** (accept or reject results the model
 was unsure about).
 
@@ -19,17 +19,19 @@ Other scripts: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test` (vitest), `pnp
 
 ## Mock mode (default)
 
-`NEXT_PUBLIC_API_MODE=mock` (or unset) serves fixtures from `src/lib/api/fixtures.ts`
-after a ~3 s delay. The fixture is picked from keywords in the question:
+`NEXT_PUBLIC_API_MODE=mock` (or unset) serves fixtures from `src/lib/api/fixtures.ts`. Answers
+stream like the live API does (see "Streaming answers" below). The scenario is picked from
+keywords in the question:
 
 | Question contains | Result |
 | --- | --- |
-| `error`, `fail`, `502`, `down` | 502 "LLM backend unavailable" |
-| `conflict`, `debt`, `loan`, `borrowings` | answer with a warning and a conflict card |
-| `missing`, `unknown`, `not found`, `nothing` | `found: false`, calm "not found" state |
+| `error`, `fail`, `502`, `down` | a few tokens, then an `error` event ("LLM backend unavailable") |
+| `dropped`, `disconnect`, `disconnected`, `interrupted`, `cut off` (after the conflict and not-found keywords are checked) | a few tokens, then the stream just ends (no `final`, no `error`) |
+| `conflict`, `debt`, `loan`, `borrowings` | answer, "checking conflicts", then `final` with a warning and a conflict card |
+| `missing`, `unknown`, `not found`, `nothing` | a confident draft that `final` corrects to `found: false` |
 | anything else | found answer with two citations |
 
-The empty state also has four starter prompts, one per state.
+The empty state also has five starter prompts, one per state.
 
 ## Live mode
 
@@ -111,6 +113,97 @@ NEXT_PUBLIC_API_MODE=live
 Reviewing in live mode writes real decisions and the API has no way to undo one, so use a
 throwaway database if you want to try accept / reject.
 
+## Streaming answers
+
+Ask uses `POST /ask/stream` (Server-Sent Events). What you see:
+
+1. **Stages.** Until the first token, the turn shows what the pipeline is doing (searching,
+   screening, writing) and how long it has been, so the retrieve and screen phase does not look
+   frozen. `checking_conflicts` shows under the text if it is still running after the last token.
+2. **Draft.** Tokens appear as they are written, marked **"Writing… unverified draft"** (dashed
+   rule, softer text). A draft has no citation chips (an inline `[1]` is plain text), no sources,
+   warnings or conflict cards.
+3. **Final.** `final` replaces the draft with `final.text` and brings the only citations, `found`,
+   warnings and conflicts (`turn.response` is set from `final` alone; `turn.draft` is a separate
+   field). The text keeps its type and position; a warning banner eases open instead of pushing
+   the text. If the draft is corrected to "not found", the card says a draft was withdrawn.
+4. **Failure.** An `error` event, a dropped connection or a stream that ends without `final` puts
+   the turn in the error state with the usual **Try again**; the partial draft is discarded, not
+   shown. ("The answer was cut off" is the dropped-stream wording.)
+5. **Cancel and retry.** Leaving the screen aborts every stream (the proxy aborts the upstream
+   request, so the server stops generating). Retrying aborts the old stream of that turn first, so a
+   turn never has two.
+6. **Saved conversations.** Tokens are written to memory only; a draft is never stored. A page
+   reloaded mid-stream comes back as "Request interrupted" with retry.
+
+Code: `src/lib/api/sse.ts` (parser: chunk boundaries, split UTF-8, CRLF, unknown events, a last
+event without a blank line), `stream-events.ts` (event contract and error mapping),
+`ask-stream.ts` (live client; falls back to `/api/ask` if the backend has no stream endpoint),
+`mock-stream.ts`, and `components/ask/turn-stream.ts` / `turn-runner.ts` (the state machine and
+the one-stream-per-turn runner).
+
+**Live proxy.** `src/app/api/ask/stream/route.ts` validates the body (JSON, `question` string, 16 KB
+cap) and relays the upstream body untouched with `Content-Type: text/event-stream` and
+`Cache-Control: no-cache, no-transform`. The upstream call is aborted when the browser request is,
+and by a 5 minute ceiling on the whole stream (answers take up to about 45 s). Validation errors
+from the backend (422) pass through as normal HTTP errors.
+
+## Data room
+
+`/data-room` is where documents come in: drag files onto the drop area or use **Choose files**
+(a real button and file input, so it works from the keyboard). PDF, HTM and HTML, several at
+once, each with its own row and progress.
+
+- **Checks.** The browser rejects a wrong extension, an empty file or one over 30 MB at once
+  (`src/lib/documents/validate.ts`). That is only for fast feedback: the server is the source of
+  truth, so its 415 / 413 / 400 / 409 / 422 / 502 answers are shown too, in plain words
+  (`src/lib/documents/messages.ts`; for a `409` the backend's own `detail` is shown, since it names
+  the existing document and says whether the content or only the name matched). A refused file
+  never affects the others.
+- **Progress.** Uploads use XHR (`src/lib/api/upload-xhr.ts`) because `fetch` has no upload
+  progress.
+- **Processing.** After the `202` the document is `processing`. One poller
+  (`src/lib/documents/poller.ts`) reloads `GET /documents` while anything is processing, with
+  backoff (1.5 s, 2 s, 3 s, 5 s, then every 8 s), pauses while the tab is hidden, tolerates a few
+  failed checks before showing "lost contact" with a Refresh button, and stops on unmount.
+  Status changes are announced in a polite live region; status is always text plus icon.
+- **Retry.** A `failed` document shows the server's `error` and a Retry button. The File is kept in
+  memory for the session, so Retry re-uploads it (the server replaces a failed document with the
+  same name). After a reload the file is gone: Retry says so and opens the picker.
+- **Delete.** A confirmation dialog says what is removed (document, passages, extractions and
+  review decisions, stored file) and that it cannot be undone. `409` (still processing) is shown
+  in the dialog as "try again shortly"; `404` removes the row. After a delete the review queue is
+  reloaded so the count in the nav is right.
+- Ready documents link to **Extraction** (`/extraction?document=<name>`, preselected). Only
+  `ready` documents are offered on the Extraction screen.
+
+### Mock behaviours
+
+Mock mode (the default) keeps documents in memory (`src/lib/api/documents-mock.ts`), shared with
+the Extraction screen, so an uploaded document shows up there once it is ready. Reloading resets.
+
+| To see | Do this |
+| --- | --- |
+| Upload progress, then processing, then ready | Upload any small `.pdf` / `.html` (ready after about 6.5 s) |
+| Failed with an error and Retry | Upload a file whose name contains `fail`, e.g. `scan-fail.pdf` (fails after about 4 s; Retry fails again) |
+| 415 wrong type | Pick a `.txt` (blocked in the browser first); the mock itself also answers 415 |
+| 413 too large | A file over 30 MB |
+| 400 empty | An empty `.pdf` |
+| 409 same content | Upload the same file twice (same name and size) |
+| 409 same name, different content | Upload another file with the same name, or the same name as a seeded one (`ford-10k.htm`) |
+| 502 | A file whose name contains `502` |
+| 409 on delete | Delete `acme-credit-agreement` (seeded, stays `processing`) |
+| Empty state | Delete all documents |
+| Retry replaces a failed document | Retry `scan-fail.pdf` after it failed |
+
+### Live mode
+
+Documents go through same-origin proxies (`/api/documents`, `/api/documents/[id]`), built on
+`src/lib/api/proxy.ts`. The upload is streamed to the backend without buffering (`duplex: "half"`,
+5 minute timeout) and status and body pass through untouched. Set `NEXT_PUBLIC_API_MODE=live`
+with the backend on port 8010 and Ollama running; with Ollama stopped an upload ends `failed`
+with an explanation, which is a useful state to demo.
+
 ## Saved conversations
 
 Conversations are stored in this browser's `localStorage` (key
@@ -132,6 +225,7 @@ The `[d]` mark is `src/components/logo.tsx` (theme-aware) with a static copy in
   keyboard shortcuts (all unit tested)
 - `src/components/extraction/`, `src/components/review/`, `src/components/shared/`
 - `src/lib/citations.ts`: turns `[1][3]` markers into citation chips (tested)
-- `src/components/ask/`: Ask screen; `AnswerBody` renders from a response and takes a
-  `streaming` flag, so a token stream can be added by growing `response.text`
+- `src/components/ask/`: Ask screen; `AnswerBody` renders only a verified `final` response, the
+  streamed draft has its own `DraftBody`
+- `src/components/data-room/`, `src/lib/documents/`: Data room screen, poller, validation, list state
 - `src/components/shell/`: sidebar / app shell

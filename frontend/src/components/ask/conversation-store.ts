@@ -6,6 +6,7 @@ import {
   MAX_CONVERSATIONS,
   STORAGE_KEY,
   deserialize,
+  mergeStored,
   serialize,
   titleFrom,
   type Conversation,
@@ -32,12 +33,14 @@ function read(): StoreState {
   return state;
 }
 
-function commit(next: StoreState) {
+function commit(next: StoreState, persist = true) {
   state = next;
-  try {
-    localStorage.setItem(STORAGE_KEY, serialize(next));
-  } catch {
-    /* storage full or blocked: keep working in memory */
+  if (persist) {
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(next));
+    } catch {
+      /* storage full or blocked: keep working in memory */
+    }
   }
   listeners.forEach((l) => l());
 }
@@ -46,7 +49,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (e: StorageEvent) => {
     if (e.key === STORAGE_KEY) {
-      state = deserialize(e.newValue);
+      state = mergeStored(read(), deserialize(e.newValue));
       listener();
     }
   };
@@ -113,7 +116,16 @@ export function appendTurn(turn: Turn): string {
   return created.id;
 }
 
-export function patchTurn(conversationId: string, turnId: string, patch: Partial<Turn>) {
+/**
+ * Updates one turn. `persist: false` skips the localStorage write: used for every streamed token, which
+ * would otherwise re-serialise all conversations dozens of times a second (and a draft is never stored).
+ */
+export function patchTurn(
+  conversationId: string,
+  turnId: string,
+  patch: Partial<Turn>,
+  { persist = true }: { persist?: boolean } = {},
+) {
   const s = read();
   commit({
     ...s,
@@ -126,5 +138,5 @@ export function patchTurn(conversationId: string, turnId: string, patch: Partial
           }
         : c,
     ),
-  });
+  }, persist);
 }

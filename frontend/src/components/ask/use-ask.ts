@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { askQuestion } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { askStream } from "@/lib/api/ask-stream";
 import {
   appendTurn,
   deleteConversation,
@@ -12,16 +11,24 @@ import {
   startNewConversation,
   useConversationStore,
 } from "./conversation-store";
+import { createTurnRunner } from "./turn-runner";
 import type { Turn } from "./types";
 
-/** Runs one request per turn and keeps the conversations in the persistent store. */
+/** Starts answer streams (one per turn) and keeps the conversations in the persistent store. */
 export function useAsk() {
   const { conversations, activeId } = useConversationStore();
-  const controllers = useRef(new Map<string, AbortController>());
+  const runner = useRef<ReturnType<typeof createTurnRunner> | null>(null);
+  if (runner.current === null) {
+    runner.current = createTurnRunner({
+      stream: (question, signal) => askStream({ question }, signal),
+      patch: patchTurn,
+    });
+  }
 
+  // Leaving the screen aborts every stream, which also stops the server generating.
   useEffect(() => {
-    const active = controllers.current;
-    return () => active.forEach((c) => c.abort());
+    const active = runner.current;
+    return () => active?.abortAll();
   }, []);
 
   const active = useMemo(
@@ -30,49 +37,33 @@ export function useAsk() {
   );
   const turns = useMemo(() => active?.turns ?? [], [active]);
 
-  const run = useCallback(async (conversationId: string, turnId: string, question: string) => {
-    const controller = new AbortController();
-    controllers.current.set(turnId, controller);
-    try {
-      const response = await askQuestion({ question }, controller.signal);
-      patchTurn(conversationId, turnId, { status: "done", response, error: undefined });
-    } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") return;
-      const error = cause instanceof ApiError ? cause : new ApiError(0, "Unexpected error");
-      patchTurn(conversationId, turnId, { status: "error", error });
-    } finally {
-      controllers.current.delete(turnId);
-    }
+  const ask = useCallback((question: string) => {
+    const turn: Turn = {
+      id: newId(),
+      question,
+      status: "pending",
+      createdAt: Date.now(),
+    };
+    const conversationId = appendTurn(turn);
+    void runner.current?.run(conversationId, turn.id, question);
   }, []);
-
-  const ask = useCallback(
-    (question: string) => {
-      const turn: Turn = {
-        id: newId(),
-        question,
-        status: "pending",
-        createdAt: Date.now(),
-      };
-      const conversationId = appendTurn(turn);
-      void run(conversationId, turn.id, question);
-    },
-    [run],
-  );
 
   const retry = useCallback(
     (turnId: string) => {
       if (!active) return;
       const turn = active.turns.find((t) => t.id === turnId);
-      if (!turn) return;
-      patchTurn(active.id, turnId, {
-        status: "pending",
-        response: undefined,
-        error: undefined,
-        createdAt: Date.now(),
-      });
-      void run(active.id, turnId, turn.question);
+      if (turn) void runner.current?.run(active.id, turnId, turn.question);
     },
-    [active, run],
+    [active],
+  );
+
+  const removeConversation = useCallback(
+    (id: string) => {
+      // A stream with no conversation left to show it must not keep the server generating.
+      conversations.find((c) => c.id === id)?.turns.forEach((t) => runner.current?.abort(t.id));
+      deleteConversation(id);
+    },
+    [conversations],
   );
 
   const busy = turns.some((t) => t.status === "pending" || t.status === "streaming");
@@ -85,6 +76,6 @@ export function useAsk() {
     busy,
     newConversation: startNewConversation,
     openConversation,
-    deleteConversation,
+    deleteConversation: removeConversation,
   };
 }

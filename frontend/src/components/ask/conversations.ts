@@ -1,4 +1,5 @@
-import { ApiError, INTERRUPTED } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
+import { restoreTurn, withoutLiveFields } from "./turn-stream";
 import type { Turn } from "./types";
 
 export interface Conversation {
@@ -32,8 +33,9 @@ export function serialize(state: StoreState): string {
     activeId: state.activeId,
     conversations: state.conversations.map((c) => ({
       ...c,
+      // A draft and a pipeline stage are live-only: never written to storage.
       turns: c.turns.map(({ error, ...turn }) => ({
-        ...turn,
+        ...withoutLiveFields(turn),
         ...(error ? { error: { status: error.status, message: error.message } } : {}),
       })),
     })),
@@ -52,18 +54,9 @@ export function deserialize(raw: string | null): StoreState {
     if (!Array.isArray(data.conversations)) return EMPTY_STATE;
     const conversations = data.conversations.map((c) => ({
       ...c,
-      turns: c.turns.map(({ error, ...turn }): Turn => {
-        if (turn.status === "pending" || turn.status === "streaming") {
-          return {
-            ...turn,
-            status: "error",
-            error: new ApiError(INTERRUPTED, "Interrupted"),
-          };
-        }
-        return error
-          ? { ...turn, error: new ApiError(error.status, error.message) }
-          : turn;
-      }),
+      turns: c.turns.map(({ error, ...turn }): Turn =>
+        restoreTurn(error ? { ...turn, error: new ApiError(error.status, error.message) } : turn),
+      ),
     }));
     const activeId = conversations.some((c) => c.id === data.activeId)
       ? data.activeId
@@ -72,6 +65,25 @@ export function deserialize(raw: string | null): StoreState {
   } catch {
     return EMPTY_STATE;
   }
+}
+
+/**
+ * Applies a copy saved by another tab without disturbing turns this tab is still running: the
+ * saved copy knows them only as unfinished, so it would read them back as interrupted.
+ */
+export function mergeStored(local: StoreState, incoming: StoreState): StoreState {
+  const running = new Map<string, Turn>();
+  for (const c of local.conversations) {
+    for (const t of c.turns) if (t.status === "pending" || t.status === "streaming") running.set(t.id, t);
+  }
+  if (running.size === 0) return incoming;
+  return {
+    ...incoming,
+    conversations: incoming.conversations.map((c) => ({
+      ...c,
+      turns: c.turns.map((t) => running.get(t.id) ?? t),
+    })),
+  };
 }
 
 export function titleFrom(question: string): string {

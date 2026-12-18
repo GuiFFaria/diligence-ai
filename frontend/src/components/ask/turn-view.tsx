@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import type { Citation } from "@/lib/api/types";
 import { AnswerBody } from "./answer-body";
 import type { Turn } from "./types";
+import { DraftBody } from "./draft-body";
+import { STAGE_LABEL } from "./stage";
 import { ErrorState, PendingState } from "./turn-states";
+import { cn } from "@/lib/utils";
 
 interface TurnViewProps {
   turn: Turn;
@@ -28,6 +31,22 @@ export function turnBadge(
   if (r.conflicts.length > 0 || r.warnings.length > 0)
     return { status: "warning", label: "Needs review" };
   return null;
+}
+
+/** What a screen reader hears. Tokens are never announced; only the stage and the outcome are. */
+export function announcementFor(turn: Turn): string {
+  switch (turn.status) {
+    case "pending":
+      return `${STAGE_LABEL[turn.stage ?? "retrieving"]}.`;
+    case "streaming":
+      return turn.stage === "checking_conflicts"
+        ? `${STAGE_LABEL.checking_conflicts}.`
+        : "Writing the answer. This is an unverified draft.";
+    case "done":
+      return turn.response?.found ? "Answer ready and checked." : "Nothing found in the provided documents.";
+    case "error":
+      return "";
+  }
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -67,7 +86,10 @@ export function TurnView({ turn, activeIndex, onOpenCitation, onRetry }: TurnVie
   }, []);
 
   const working = turn.status === "pending" || turn.status === "streaming";
-  const showsResponse = turn.status === "done" || turn.status === "streaming";
+  const streaming = turn.status === "streaming";
+  // True once this turn has been running in this session (so its answer replaced a live draft or spinner).
+  const [wasRunning, setWasRunning] = useState(working);
+  if (working && !wasRunning) setWasRunning(true);
   const badge = turnBadge(turn);
 
   return (
@@ -91,17 +113,34 @@ export function TurnView({ turn, activeIndex, onOpenCitation, onRetry }: TurnVie
       <div className="mt-5 flex gap-3">
         <Logo size={28} className="mt-0.5" />
         <div className="min-w-0 flex-1">
-          {turn.status === "pending" ? <PendingState /> : null}
+          <p role="status" aria-live="polite" className="sr-only">
+            {announcementFor(turn)}
+          </p>
+          {turn.status === "pending" ? <PendingState stage={turn.stage} /> : null}
           {turn.status === "error" && turn.error ? (
             <ErrorState error={turn.error} onRetry={() => onRetry(turn.id)} />
           ) : null}
-          {showsResponse && turn.response ? (
-            <AnswerBody
-              response={turn.response}
-              streaming={turn.status === "streaming"}
-              activeIndex={activeIndex}
-              onOpenCitation={(c, el) => onOpenCitation(turn.id, c, el)}
-            />
+          {streaming ? (
+            <div className="-ml-[18px] border-l-2 border-dashed border-cite/50 pl-4">
+              <DraftBody draft={turn.draft ?? ""} stage={turn.stage} />
+            </div>
+          ) : null}
+          {turn.status === "done" && turn.response ? (
+            // Same left offset as the draft's rule, now invisible, so the text does not shift on the swap.
+            <div
+              className={cn(
+                "-ml-[18px] border-l-2 border-transparent pl-4",
+                "animate-in fade-in duration-300",
+              )}
+            >
+              <AnswerBody
+                response={turn.response}
+                withdrewDraft={turn.withdrewDraft}
+                settling={wasRunning}
+                activeIndex={activeIndex}
+                onOpenCitation={(c, el) => onOpenCitation(turn.id, c, el)}
+              />
+            </div>
           ) : null}
 
           {!working ? (
