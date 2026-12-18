@@ -8,33 +8,31 @@ export type Resource<T> =
   | { status: "error"; error: ApiError }
   | { status: "ready"; data: T };
 
+type Settled<T> = { key: string; attempt: number; value: Exclude<Resource<T>, { status: "loading" }> };
+
 /**
  * Loads data for `key`, aborting the previous request when it changes.
- * `key` null means "nothing to load" and stays in the loading state.
+ * `key` null means "nothing to load". A result for an older key (or an older
+ * reload) is never returned: it reads as loading until the new one settles.
  */
 export function useResource<T>(
   key: string | null,
   load: (signal: AbortSignal) => Promise<T>,
 ): { resource: Resource<T>; reload: () => void } {
-  const [resource, setResource] = useState<Resource<T>>({ status: "loading" });
+  const [settled, setSettled] = useState<Settled<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (key === null) return;
     const controller = new AbortController();
-    // Re-entering the loading state is what the effect's own key change means.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setResource({ status: "loading" });
     load(controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setResource({ status: "ready", data });
+        if (!controller.signal.aborted) setSettled({ key, attempt, value: { status: "ready", data } });
       },
       (cause: unknown) => {
         if (controller.signal.aborted) return;
-        setResource({
-          status: "error",
-          error: cause instanceof ApiError ? cause : new ApiError(0, "Network error"),
-        });
+        const error = cause instanceof ApiError ? cause : new ApiError(0, "Network error");
+        setSettled({ key, attempt, value: { status: "error", error } });
       },
     );
     return () => controller.abort();
@@ -43,5 +41,6 @@ export function useResource<T>(
   }, [key, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { resource, reload };
+  const current = settled && settled.key === key && settled.attempt === attempt ? settled.value : null;
+  return { resource: current ?? { status: "loading" }, reload };
 }

@@ -16,8 +16,6 @@ pnpm dev          # http://localhost:3000, mock mode by default
 ```
 
 Other scripts: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test` (vitest), `pnpm build`.
-The proxy route handlers use Next's generated `RouteContext` type; on a fresh clone run
-`pnpm exec next typegen` (or `pnpm dev` / `pnpm build`) once before `tsc --noEmit`.
 
 ## Mock mode (default)
 

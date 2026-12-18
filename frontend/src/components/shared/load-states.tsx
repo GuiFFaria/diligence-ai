@@ -22,7 +22,17 @@ export function LoadingState({ label }: { label: string }) {
 }
 
 export function LoadError({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
-  const { title, hint } = error.describe();
+  // Not `error.describe()`: its 502 wording blames the language model, which these screens don't use.
+  const { title, hint } =
+    error.status === 0
+      ? {
+          title: "Can't reach the server",
+          hint: "Check your connection and that the API is running, then try again.",
+        }
+      : {
+          title: "The data could not be loaded",
+          hint: error.message || `The server answered with status ${error.status}. Try again in a moment.`,
+        };
   return (
     <div
       role="alert"

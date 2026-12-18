@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ApiError } from "@/lib/api/errors";
 import {
   getExtraction,
   listExtractions,
@@ -69,8 +70,9 @@ export function ReviewQueueProvider({ children }: { children: ReactNode }) {
       (items) => {
         if (!ctl.signal.aborted) dispatch({ type: "load-ok", items });
       },
-      () => {
-        if (!ctl.signal.aborted) dispatch({ type: "load-fail" });
+      (cause: unknown) => {
+        if (!ctl.signal.aborted)
+          dispatch({ type: "load-fail", status: cause instanceof ApiError ? cause.status : 0 });
       },
     );
   }, []);

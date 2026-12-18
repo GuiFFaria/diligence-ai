@@ -1,6 +1,6 @@
 import { parseId, proxy } from "@/lib/api/proxy";
 
-export async function POST(request: Request, ctx: RouteContext<"/api/extractions/[id]/review">) {
+export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const id = parseId((await ctx.params).id);
   if (id === null) return Response.json({ detail: "Extraction not found" }, { status: 404 });
   let payload: unknown;

@@ -7,7 +7,7 @@ import { ScreenHeader } from "@/components/shared/screen-header";
 import { ApiError } from "@/lib/api/errors";
 import { listFields } from "@/lib/api/extraction-client";
 import type { FieldInfo, ReviewDecision } from "@/lib/api/extraction-types";
-import { acceptBlockedReason } from "@/lib/extraction/review";
+import { acceptBlockedReason, noteError } from "@/lib/extraction/review";
 import { SHORTCUTS, shortcutFor } from "@/lib/extraction/shortcuts";
 import { DecisionBar } from "./decision-bar";
 import { useReviewQueue } from "./queue-provider";
@@ -75,6 +75,8 @@ export function ReviewScreen() {
       const index = queue.findIndex((q) => q.id === shown.id);
       const neighbour = queue[index + 1] ?? queue[index - 1] ?? null;
       const note = notes[shown.id] ?? "";
+      // The buttons are disabled for an over-long note; the shortcuts must respect that too.
+      if (noteError(note)) return;
 
       setNotices(({ [shown.id]: _dropped, ...rest }) => (void _dropped, rest));
       const outcome = await submit(shown, decision, note);
@@ -124,7 +126,7 @@ export function ReviewScreen() {
   if (state.load === "idle" || (state.load === "loading" && queue.length === 0)) {
     body = <LoadingState label="Loading the review queue" />;
   } else if (state.load === "error") {
-    body = <LoadError error={new ApiError(0, "Network error")} onRetry={refresh} />;
+    body = <LoadError error={new ApiError(state.loadError ?? 0, "")} onRetry={refresh} />;
   } else if (queue.length === 0) {
     body = (
       <div className="flex gap-4 rounded-xl border border-dashed bg-muted/30 px-5 py-6">

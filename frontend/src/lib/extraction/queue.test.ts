@@ -62,9 +62,28 @@ describe("queueReducer", () => {
   });
 
   it("a failed refresh keeps what was already loaded", () => {
-    const after = queueReducer(loaded([1]), { type: "load-fail" });
+    const after = queueReducer(loaded([1]), { type: "load-fail", status: 0 });
     expect(after.load).toBe("ready");
     expect(after.items).toHaveLength(1);
-    expect(queueReducer(initialQueue, { type: "load-fail" }).load).toBe("error");
+    expect(queueReducer(initialQueue, { type: "load-fail", status: 0 }).load).toBe("error");
+  });
+
+  it("does not let an older refresh bring back a result that was just decided", () => {
+    const refreshing = queueReducer(loaded([1, 2]), { type: "load-start" });
+    const submitted = queueReducer(refreshing, { type: "submit", id: 1, decision: "accept" });
+    const confirmed = queueReducer(submitted, {
+      type: "confirmed",
+      result: make(1, { review_status: "accepted" }),
+    });
+    // The response was computed before the decision was committed, so it still lists item 1.
+    const late = queueReducer(confirmed, { type: "load-ok", items: [make(1), make(2)] });
+    expect(late.items.map((i) => i.id)).toEqual([2]);
+    // A refresh that starts afterwards is authoritative again.
+    const next = queueReducer(late, { type: "load-start" });
+    expect(queueReducer(next, { type: "load-ok", items: [make(1), make(2)] }).items).toHaveLength(2);
+  });
+
+  it("remembers the status of a failed first load", () => {
+    expect(queueReducer(initialQueue, { type: "load-fail", status: 500 }).loadError).toBe(500);
   });
 });

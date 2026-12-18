@@ -17,6 +17,8 @@ export function TopBar() {
   const current = NAV_ITEMS.find((item) => item.href === pathname)?.label ?? "Ask";
   const onAsk = pathname === "/";
   useEffect(() => {
+    // The question box only exists on the Ask page.
+    if (!onAsk) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -25,7 +27,7 @@ export function TopBar() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [onAsk]);
 
   return (
     <div className="hidden h-14 shrink-0 items-center gap-4 border-b px-6 md:flex">
