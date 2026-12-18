@@ -78,6 +78,79 @@ Limits: it is advisory. It only works when the contradicting passage was retriev
 different companies. Small samples written by us. A second "do these really contradict?"
 model pass was tried and removed because it was right on only 4 of 7 pairs.
 
+### Streaming answers: `POST /ask/stream`
+Same request body and the same pipeline as `POST /ask` (retrieve, screen, answer, check
+conflicts; the code is shared, only the model call differs), delivered as Server-Sent Events so
+the UI can show text while the 7B model is still writing. `POST /ask` is unchanged.
+
+Response: HTTP 200, `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`.
+Each event is `event: <name>` + one `data: <single-line JSON>` line + a blank line. Events:
+
+| event | data | when |
+| --- | --- | --- |
+| `status` | `{"stage": "retrieving" \| "screening" \| "answering" \| "checking_conflicts"}` | A stage starts. `checking_conflicts` only appears if the check is still running after the last token. |
+| `token` | `{"text": "..."}` | Zero or more times, between `answering` and the end. Concatenate to get the **draft**. |
+| `final` | The same JSON as `POST /ask`: `text, found, citations, warnings, conflicts` | Exactly once, last, on success. **Authoritative.** |
+| `error` | `{"detail": "..."}` | Exactly once, last, instead of `final`, if anything fails after the stream began. |
+
+Every stream ends with exactly one `final` or one `error`, then the connection closes.
+`detail` is `LLM backend unavailable` (Ollama down or died mid-stream) or `Internal error`.
+Request validation errors (422) still come back as a normal HTTP error before any event. Because
+the status line is already sent, an unavailable LLM is an `error` event here, not the 502 that
+`/ask` returns.
+
+**Draft vs final (the trade-off).** Tokens are shown before the answer can be validated, so the
+draft is a preview and `final.text` replaces it. Clients must render `final` over the draft
+(and use only `final.citations`, `final.found`, `final.warnings`, `final.conflicts`). Two leaks are
+closed on the server so the draft rarely needs correcting: a reply starting with `NOT_FOUND` is
+never emitted as tokens (the first few characters are held until they can be told apart), and an
+invented `[n]` marker is held until its `]` and dropped. The draft can still differ from `final`
+in whitespace after a dropped marker, and when the model answers without citing any source the
+draft shows text that `final` turns into `found: false` ("I could not find this in the provided
+documents."). The UI should mark the draft as unverified until `final` arrives.
+
+**Safety order is unchanged.** Retrieval and both injection screens (regex and model) finish
+before the answering call starts, and passages they exclude are not in the prompt. If nothing
+survives screening the model is never called and the stream is `status` events plus `final`.
+The conflict check runs on a worker thread alongside generation and its result arrives in
+`final`. To keep first-token latency low on a single local Ollama it is started when the first
+visible token appears (not before the answer request), and skipped on a refusal.
+
+**Client notes.** Use `fetch` and read the body stream (browsers' `EventSource` only does GET).
+A proxy should pass the body through untouched: return `new Response(upstream.body, {headers})`
+with `Content-Type: text/event-stream` and `Cache-Control: no-cache, no-transform`, and do not
+`await upstream.json()`. If the client disconnects the server stops generating, closes the
+Ollama request and the database connection. There is no resume: after a dropped connection,
+call again. Clients that sit behind a buffering proxy should rely on `X-Accel-Buffering: no`,
+which is set.
+
+Example (real run, tokens abbreviated):
+
+```
+event: status
+data: {"stage": "retrieving"}
+
+event: status
+data: {"stage": "screening"}
+
+event: status
+data: {"stage": "answering"}
+
+event: token
+data: {"text": "The"}
+
+event: token
+data: {"text": " Z"}
+
+  ... 19 more token events ...
+
+event: status
+data: {"stage": "checking_conflicts"}
+
+event: final
+data: {"text": "The Zephyr Widgets term loans bear interest at a fixed rate of 4% per annum [2].", "found": true, "citations": [{"index": 2, "document": "zz-vendor-mgmt", ...}], "warnings": [], "conflicts": []}
+```
+
 ## Structured extraction
 
 Pulls four things from each filing into validated JSON: revenue concentration, change-of-control
