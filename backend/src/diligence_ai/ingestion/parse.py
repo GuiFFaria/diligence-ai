@@ -171,8 +171,9 @@ def parse_contract(text: str) -> list[Section]:
 def parse_html(path: Path) -> list[Section]:
     """Split an SEC filing into sections at 'Item N.' headings."""
     text = _html_to_text(path.read_text(encoding="utf-8", errors="ignore"))
-    has_items = any(_ITEM_RE.match(line) and len(line) < 120 for line in text.splitlines())
-    if not has_items and looks_like_contract(text):
+    # A few stray "Item 1." lines (schedules in an agreement) do not make a 10-K.
+    items = {m[1].upper() for line in text.splitlines() if (m := _ITEM_RE.match(line)) and len(line) < 120}
+    if len(items) < 3 and looks_like_contract(text):
         return parse_contract(text)
     sections: list[Section] = []
     label, key, buffer = "Preamble", None, []

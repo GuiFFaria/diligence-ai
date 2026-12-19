@@ -186,7 +186,8 @@ def test_a_filing_with_item_headings_is_never_parsed_as_a_contract(tmp_path: Pat
     body = "Revenue grew. " * 40
     html = (
         "<html><body><p>Annual report on the credit agreement</p>"
-        f"<p>Item 1. Business</p><p>{body} {refs}</p></body></html>"
+        f"<p>Item 1. Business</p><p>{body}</p><p>Item 1A. Risk Factors</p><p>{body}</p>"
+        f"<p>Item 7. MD&A</p><p>{body} {refs}</p></body></html>"
     )
     path = tmp_path / "f.htm"
     path.write_text(html)
@@ -197,3 +198,11 @@ def test_roman_numerals_cover_forty_and_above() -> None:
     from diligence_ai.ingestion.parse import _roman
 
     assert [_roman(n) for n in (7, 13, 40, 44)] == ["VII", "XIII", "XL", "XLIV"]
+
+
+def test_stray_item_lines_in_an_agreement_do_not_turn_it_into_a_filing(tmp_path: Path) -> None:
+    refs = " ".join(f"Section {i}.01" for i in range(1, 40))
+    lines = agreement().splitlines() + ["Item 1. Initial Commitments", refs]
+    path = tmp_path / "ca.htm"
+    path.write_text("<html><body>" + "".join(f"<p>{x}</p>" for x in lines) + "</body></html>")
+    assert {s.kind for s in parse_html(path)} == {"contract"}
