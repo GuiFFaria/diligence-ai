@@ -8,7 +8,7 @@ from diligence_ai.config import settings
 
 class OllamaProvider:
     def __init__(self, base_url: str | None = None) -> None:
-        self._client = httpx.Client(base_url=base_url or settings.ollama_base_url, timeout=120)
+        self._client = httpx.Client(base_url=base_url or settings.ollama_base_url, timeout=settings.ollama_timeout_s)
 
     def chat(
         self,

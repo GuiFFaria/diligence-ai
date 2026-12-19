@@ -231,3 +231,10 @@ def test_a_percentage_is_grounded_by_the_same_number_written_with_a_decimal() ->
     item["percent_of_revenue"] = 18
     res = run("revenue_concentration", {"items": [item]}, [hit(quote)])
     assert "number not found in quote" in res.items[0].flags
+
+
+def test_ollama_client_timeout_comes_from_settings() -> None:
+    from diligence_ai.config import settings
+    from diligence_ai.llm.ollama import OllamaProvider
+
+    assert OllamaProvider()._client.timeout.read == settings.ollama_timeout_s >= 300

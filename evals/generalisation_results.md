@@ -29,6 +29,17 @@ prints around the defined term. The quote check now ignores quotation marks (wor
 still must match), and percentages are grounded by value (17 vs 17.0). Those two fixes were
 motivated by hold-out failures, so the final hold-out numbers are not a clean test.
 
+After the code review fixes (passage cap, SEC host check, Item-heading guard) and a longer model
+timeout (a 1,200-token reply can take over 2 minutes at laptop speed; one run lost a covenant
+field to the old 120 s limit) the full eval was repeated and gave the same totals as the table
+above: 10-K 4/4, 4/4, 8/8, 6/6; generalisation dev 9/9 and 2/4; hold-out 11/14 and 5/9; no failed runs.
+One intermediate run with the timeout still at 120 s scored dev 7/9 (2 failed runs) and hold-out
+4/9, which shows how much a single timeout or reordered passage moves these small numbers.
+
+The other existing evals were re-run after the context-window change and are unchanged:
+injection screen 10/10 reworded and 6/6 adaptive attacks caught, 0 of 60 normal passages excluded;
+conflict detection dev 3/3, test 9/10, hold-out 7/8 with the same false alarms.
+
 ## Retrieval (hit@10 / MRR, hybrid and vector)
 
 | subset | baseline hybrid | final hybrid | baseline vector | final vector |
