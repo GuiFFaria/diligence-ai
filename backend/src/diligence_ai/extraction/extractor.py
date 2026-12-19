@@ -105,7 +105,8 @@ def _gather(
         # A defined term or a covenant heading beats a passage that merely mentions the words.
         defined = regex_search(conn, spec.contract_trigger, CONTRACT_PASSAGES, document)
         known = {h.chunk_id for h in defined}
-        exact = defined + [h for h in exact if h.chunk_id not in known]
+        # Total stays at TRIGGER_PASSAGES so semantic hits keep room in the prompt.
+        exact = (defined + [h for h in exact if h.chunk_id not in known])[:TRIGGER_PASSAGES]
     ids = {h.chunk_id for h in exact}
     return (exact + [h for h in fused if h.chunk_id not in ids])[:MAX_PASSAGES]
 

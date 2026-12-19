@@ -101,7 +101,9 @@ _TOC_RE = re.compile(r"table\s+of\s+contents", re.IGNORECASE)
 _REFERENCE_LEAD_RE = re.compile(
     r"\b(?:under|to|with|in|of|by|and|or|see|also|this|such|from|per|within)\s+$", re.IGNORECASE
 )
-_ROMAN = [(10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+_ROMAN = [
+    (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+]
 
 
 def _roman(n: int) -> str:
@@ -169,7 +171,8 @@ def parse_contract(text: str) -> list[Section]:
 def parse_html(path: Path) -> list[Section]:
     """Split an SEC filing into sections at 'Item N.' headings."""
     text = _html_to_text(path.read_text(encoding="utf-8", errors="ignore"))
-    if not _ITEM_RE.search(text) and looks_like_contract(text):
+    has_items = any(_ITEM_RE.match(line) and len(line) < 120 for line in text.splitlines())
+    if not has_items and looks_like_contract(text):
         return parse_contract(text)
     sections: list[Section] = []
     label, key, buffer = "Preamble", None, []

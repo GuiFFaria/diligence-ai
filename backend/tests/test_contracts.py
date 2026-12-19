@@ -126,9 +126,10 @@ def test_contract_chunks_never_cut_mid_word_and_start_at_clause_boundaries() -> 
 
 
 def test_prose_chunking_is_unchanged_by_the_contract_path() -> None:
-    giant = "word " * 1000
+    giant = "".join(f"w{i:04d} " for i in range(600))  # one 4,200-character line
     prose = chunk_sections([Section("S", giant)], 1000, 100)
-    assert any(not c.text.endswith("word") for c in prose[:-1]) or len(prose) >= 5
+    assert [len(c.text) for c in prose[:-1]] == [1000] * (len(prose) - 1)  # hard cuts, as before
+    assert prose[1].text.startswith(prose[0].text[900:960])  # 100 characters of overlap
     assert all(c.context == "" for c in prose)
 
 
@@ -178,3 +179,21 @@ def test_contract_trigger_matches_defined_term_and_event_of_default_wording() ->
     assert re.search(cov, "Section 7.02 Limitations on Liens.", re.IGNORECASE)
     assert re.search(cov, "permit the Consolidated Total Net Leverage Ratio to be greater", re.IGNORECASE)
     assert not re.search(cov, "our credit facility contains a liquidity covenant", re.IGNORECASE)
+
+
+def test_a_filing_with_item_headings_is_never_parsed_as_a_contract(tmp_path: Path) -> None:
+    refs = " ".join(f"Section {i}.01" for i in range(1, 40))
+    body = "Revenue grew. " * 40
+    html = (
+        "<html><body><p>Annual report on the credit agreement</p>"
+        f"<p>Item 1. Business</p><p>{body} {refs}</p></body></html>"
+    )
+    path = tmp_path / "f.htm"
+    path.write_text(html)
+    assert {s.kind for s in parse_html(path)} == {"prose"}
+
+
+def test_roman_numerals_cover_forty_and_above() -> None:
+    from diligence_ai.ingestion.parse import _roman
+
+    assert [_roman(n) for n in (7, 13, 40, 44)] == ["VII", "XIII", "XL", "XLIV"]

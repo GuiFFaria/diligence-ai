@@ -13,6 +13,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 
@@ -54,7 +55,9 @@ def fetch_manifest(client: httpx.Client) -> None:
             print(f"skip {target.name}")
             continue
         # Only SEC gets the identifying User-Agent; other hosts get a generic one.
-        headers = {"User-Agent": UA if "sec.gov" in entry["url"] else BROWSER_UA}
+        host = urlparse(entry["url"]).hostname or ""
+        is_sec = host == "sec.gov" or host.endswith(".sec.gov")
+        headers = {"User-Agent": UA if is_sec else BROWSER_UA}
         try:
             resp = client.get(entry["url"], headers=headers)
             resp.raise_for_status()

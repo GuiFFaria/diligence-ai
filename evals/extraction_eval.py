@@ -103,6 +103,8 @@ def main() -> None:
     lines = ["| split | status correct | key fact found | rejected (invented) quotes | failed runs |",
              "|---|---|---|---|---|"]
     for sp in ("dev", "test", "gen_dev", "gen_holdout"):
+        if sp == "gen_holdout" and not reveal:
+            continue  # totals would steer tuning as surely as per-case lines
         r = [x for x in rows if x[0]["split"] == sp]
         if not r:
             continue
@@ -128,11 +130,12 @@ def main() -> None:
     lines.append(f"\nItems reported where nothing should be found: {false_items}")
     report = "\n".join(lines)
     print("\n" + report)
-    groups = sorted({x[0].get("group") for x in rows if x[0].get("group")})
+    shown = [x for x in rows if reveal or x[0]["split"] != "gen_holdout"]
+    groups = sorted({x[0].get("group") for x in shown if x[0].get("group")})
     if groups:
         lines = ["", "| generalisation group | status correct | key fact found |", "|---|---|---|"]
         for gname in groups:
-            r = [x for x in rows if x[0].get("group") == gname]
+            r = [x for x in shown if x[0].get("group") == gname]
             exp = [x for x in r if "recall_ok" in x[2]]
             lines.append(f"| {gname} | {sum(x[2]['status_ok'] for x in r)}/{len(r)} |"
                          f" {sum(x[2]['recall_ok'] for x in exp)}/{len(exp)} |")
