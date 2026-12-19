@@ -55,24 +55,34 @@ class FieldResult:
     warnings: list[str] = field(default_factory=list)
 
 
+_QUOTE_MARKS = str.maketrans("", "", "“”\"‘’'`")
+
+
 def _norm(text: str) -> str:
-    """Lowercase with all whitespace removed, so '100 %' and '100%' compare equal.
+    """Lowercase with whitespace and quotation marks removed, so '100 %' and '100%' compare equal.
 
-    Filings are full of spacing quirks around symbols. Words and digits must still match exactly.
+    Filings are full of spacing quirks around symbols, and contracts put defined terms in
+    curly quotes (“Change of Control” means) that a model often copies without them. Words and
+    digits must still match exactly.
     """
-    return "".join(text.lower().split())
+    return "".join(text.lower().translate(_QUOTE_MARKS).split())
 
 
-def _numbers(text: str) -> set[str]:
-    return {m.replace(",", "").rstrip(".") for m in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+def _numbers(text: str) -> set[float]:
+    """Numbers as values, so a claimed 17 is grounded by '17.0%' in the quote."""
+    return {
+        float(m.replace(",", "").rstrip("."))
+        for m in re.findall(r"\d[\d,]*(?:\.\d+)?", text)
+        if m.replace(",", "").rstrip(".")
+    }
 
 
 def _numbers_grounded(data: dict, quote: str) -> bool:
     """Every number in the structured numeric fields must appear in the quote."""
-    claimed: set[str] = set()
+    claimed: set[float] = set()
     pct = data.get("percent_of_revenue")
     if pct is not None:
-        claimed.add(f"{pct:g}")
+        claimed.add(float(pct))
     if data.get("threshold"):
         claimed |= _numbers(str(data["threshold"]))
     return claimed <= _numbers(quote)
