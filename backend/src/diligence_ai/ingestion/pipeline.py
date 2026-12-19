@@ -20,7 +20,7 @@ SUPPORTED = {".pdf", ".htm", ".html"}
 def _embed(provider: LLMProvider, name: str, chunks: list[Chunk]) -> list[list[float]]:
     vectors: list[list[float]] = []
     for i in range(0, len(chunks), BATCH):
-        vectors.extend(provider.embed_many([c.text for c in chunks[i : i + BATCH]]))
+        vectors.extend(provider.embed_many([c.embed_text for c in chunks[i : i + BATCH]]))
         log.info("%s: embedded %d/%d", name, min(i + BATCH, len(chunks)), len(chunks))
     return vectors
 
@@ -46,7 +46,7 @@ def ingest_file(conn: psycopg.Connection, provider: LLMProvider, path: Path) -> 
         log.info("skip %s (already ingested)", path.name)
         return 0
 
-    chunks = chunk_sections(parse_file(path))
+    chunks = chunk_sections(parse_file(path), title=path.stem.replace("-", " "))
     if not chunks:
         log.warning("no text extracted from %s", path.name)
         return 0
@@ -73,7 +73,9 @@ def ingest_document(
     Chunks and the status change commit together, so a document is never `ready`
     without its chunks, and a failure leaves no partial chunks behind.
     """
-    chunks = chunk_sections(parse_file(path))
+    # The display name (not the hashed upload file name) tells the embedding which document this is.
+    row = conn.execute("SELECT name FROM documents WHERE id = %s", (doc_id,)).fetchone()
+    chunks = chunk_sections(parse_file(path), title=(row[0] if row else path.stem).replace("-", " "))
     if not chunks:
         raise NoTextError("No extractable text found (a scanned PDF needs OCR, which is not supported)")
     vectors = _embed(provider, path.name, chunks)

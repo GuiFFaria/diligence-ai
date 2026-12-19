@@ -176,7 +176,7 @@ How it avoids invented facts:
 
 | split | status correct | key fact found | items dropped as unverifiable |
 |---|---|---|---|
-| dev (Boeing) | 4/4 | 4/4 | 0 of 11 |
+| dev (Boeing) | 4/4 | 4/4 | 0 of 13 |
 | test (Ford, Hertz) | 8/8 | 6/6 | 0 of 15 |
 
 Limits, stated plainly:
@@ -190,6 +190,65 @@ Limits, stated plainly:
 - Confidence is a weak signal: high-confidence items were correct 8 of 9 times, low 4 of 5.
 - Verbatim checks prove a quote exists, not that the model read it correctly.
 - A 7B model needs about 20 seconds per field, so extraction runs offline, not per request.
+
+## Beyond 10-Ks
+
+Everything above was built on three 10-K HTML filings. To test whether it holds on other
+documents, the data room now also has three real credit agreements (V2X, Seagate and Hilton
+Grand Vacations, EDGAR exhibits; the Hilton file is Amendment No. 2 with the conformed agreement)
+and two genuine PDFs (Berkshire Hathaway's 2023 annual report, 150 pages, and Tesla's Q3 2024
+update deck, 31 pages). `data/manifest.json` lists name, URL, form and date; `scripts/download_data.py`
+fetches them into the git-ignored `data/raw/` (set `SEC_USER_AGENT`; it is only sent to sec.gov).
+No documents are committed.
+
+I wrote 23 labelled extraction cases (each cites the clause it came from) and 17 retrieval
+questions **before** running anything, split by document: dev = V2X + Tesla, hold-out = Seagate,
+Hilton Grand Vacations, Berkshire. The first run with the code unchanged is the baseline
+(`evals/generalisation_baseline.md`). Full tables and the step-by-step log are in
+`evals/generalisation_results.md`.
+
+| | baseline | final |
+|---|---|---|
+| 10-K extraction, dev / test (key fact) | 4/4, 6/6 | 4/4, 6/6 |
+| credit agreements, key fact found (9 cases) | 5/9 | 5/9 |
+| PDF annual report (3) / presentation (1) | 2/3, 0/1 | 2/3, 0/1 |
+| generalisation dev, key fact (4 cases) | 3/4 | 2/4 |
+| generalisation hold-out, key fact (9 cases) | 4/9 | 5/9 (not a clean test, see below) |
+| retrieval hit@10 hybrid, 10-K / credit dev / credit hold-out | 0.86 / 0.60 / 0.33 | 0.86 / 0.60 / 0.17 |
+
+What the baseline showed: contracts parsed into one "Preamble" section (no Article or Section
+in citations), page-sized lines were cut mid-word, and the table of contents was indexed. What I
+changed: contracts are split at `Section N.NN Title.` headings and labelled
+"Article VII, Section 7.08 Financial Covenants" with the table of contents dropped; they are chunked
+on sentence and clause boundaries; the embedding of a contract chunk also sees the document and
+section name; the extractor tries defined-term and Event-of-Default wording first; a model
+timeout or a bare placeholder reply no longer fails a field; the model gets an 8k context window
+(Ollama's default 4k is overrun by ten dense contract passages); the quote check ignores quotation
+marks around defined terms; percentages are matched by value. 10-K and PDF chunks are
+byte-identical to before.
+
+Plain results:
+- **No net recall gain** on the labelled cases (7/13 before and after). The gains are in
+  structure and trust: citations name the Article and Section, change-of-control items quote the
+  real clauses, and nothing is dropped silently.
+- **Retrieval on contracts did not improve and is worse on the hold-out** (6 questions). Near
+  duplicate clauses in three agreements, and OR-style keyword search that favours the definitions
+  section, are not fixed.
+- **The hold-out is contaminated.** The first full run (hold-out status 9/14, key fact 3/9) showed
+  that Seagate's quotes were rejected over curly quotes; I fixed that and the percentage check
+  afterwards, so the final hold-out numbers are not a clean test.
+- **Wrong items still pass verification.** In a spot-check of 23 items, 14 were right, 4 had data
+  not fully supported by the quote, and 5 were wrong or incomplete (a wrong customer name on a
+  percentage, a derived 3.50:1.00 not in the quote, a covenant item quoting only a proviso, and
+  two "risks" taken from a credit agreement's representations). Verbatim checks prove a quote
+  exists, not that the item is right.
+- The baseline scorer counted a failed model run as a correct "not found" (including Ford revenue
+  concentration in the original 10-K numbers); it no longer does.
+- Not done: table-aware PDF parsing (slide tables extract one cell per line), removal of repeated
+  page headers, printed page labels such as Berkshire's "K-17" (citations use the PDF page),
+  OCR, and memory profiling on a 16 GB machine. Ingesting all five documents (2.8k chunks)
+  takes about a minute; a full extraction eval takes about 35 minutes.
+- Small, self-labelled samples, one 7B model, one run each (replies are not perfectly repeatable).
 
 ### Document upload API
 

@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
+import httpx
 import psycopg
 from pydantic import ValidationError
 
@@ -15,7 +16,9 @@ from diligence_ai.retrieval.search import Hit, regex_search, rrf_fuse, search
 PASSAGES_PER_QUERY = 5
 MAX_PASSAGES = 10
 TRIGGER_PASSAGES = 5
+CONTRACT_PASSAGES = 4
 MIN_STRONG_QUOTE_CHARS = 40
+MAX_REPLY_TOKENS = 1200  # five items fit well inside this; it stops a model that loops on a long passage
 
 SYSTEM = """You extract structured facts from numbered document passages.
 
@@ -52,24 +55,34 @@ class FieldResult:
     warnings: list[str] = field(default_factory=list)
 
 
+_QUOTE_MARKS = str.maketrans("", "", "“”\"‘’'`")
+
+
 def _norm(text: str) -> str:
-    """Lowercase with all whitespace removed, so '100 %' and '100%' compare equal.
+    """Lowercase with whitespace and quotation marks removed, so '100 %' and '100%' compare equal.
 
-    Filings are full of spacing quirks around symbols. Words and digits must still match exactly.
+    Filings are full of spacing quirks around symbols, and contracts put defined terms in
+    curly quotes (“Change of Control” means) that a model often copies without them. Words and
+    digits must still match exactly.
     """
-    return "".join(text.lower().split())
+    return "".join(text.lower().translate(_QUOTE_MARKS).split())
 
 
-def _numbers(text: str) -> set[str]:
-    return {m.replace(",", "").rstrip(".") for m in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+def _numbers(text: str) -> set[float]:
+    """Numbers as values, so a claimed 17 is grounded by '17.0%' in the quote."""
+    return {
+        float(m.replace(",", "").rstrip("."))
+        for m in re.findall(r"\d[\d,]*(?:\.\d+)?", text)
+        if m.replace(",", "").rstrip(".")
+    }
 
 
 def _numbers_grounded(data: dict, quote: str) -> bool:
     """Every number in the structured numeric fields must appear in the quote."""
-    claimed: set[str] = set()
+    claimed: set[float] = set()
     pct = data.get("percent_of_revenue")
     if pct is not None:
-        claimed.add(f"{pct:g}")
+        claimed.add(float(pct))
     if data.get("threshold"):
         claimed |= _numbers(str(data["threshold"]))
     return claimed <= _numbers(quote)
@@ -88,6 +101,12 @@ def _gather(
     # Passages with the exact phrasing go first: a small model reads the start of a long
     # context best, and these are the likeliest to hold the answer.
     exact = regex_search(conn, spec.trigger, TRIGGER_PASSAGES, document)
+    if spec.contract_trigger:
+        # A defined term or a covenant heading beats a passage that merely mentions the words.
+        defined = regex_search(conn, spec.contract_trigger, CONTRACT_PASSAGES, document)
+        known = {h.chunk_id for h in defined}
+        # Total stays at TRIGGER_PASSAGES so semantic hits keep room in the prompt.
+        exact = (defined + [h for h in exact if h.chunk_id not in known])[:TRIGGER_PASSAGES]
     ids = {h.chunk_id for h in exact}
     return (exact + [h for h in fused if h.chunk_id not in ids])[:MAX_PASSAGES]
 
@@ -152,11 +171,13 @@ def _retry(spec: FieldSpec, hits: list[Hit], failed: list[dict], provider: LLMPr
         "`quote` copied EXACTLY from that source (one or two sentences). Drop any item the "
         f"sources do not support. Each item is shaped like:\n{spec.shape}"
     )
-    raw = provider.chat(SYSTEM, user, temperature=0, json_output=True)
     try:
+        raw = provider.chat(
+            SYSTEM, user, temperature=0, max_tokens=MAX_REPLY_TOKENS, json_output=True
+        )
         items = json.loads(raw)["items"]
         return items if isinstance(items, list) else []
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, httpx.HTTPError):
         return []
 
 
@@ -170,12 +191,21 @@ def extract_from_passages(
         f"Extract: {spec.label}. {spec.instruction}\n"
         f"Return at most {spec.max_items} items, each shaped like:\n{spec.shape}"
     )
-    raw = provider.chat(SYSTEM, user, temperature=0, json_output=True)
     try:
-        candidates = json.loads(raw)["items"]
+        raw = provider.chat(
+            SYSTEM, user, temperature=0, max_tokens=MAX_REPLY_TOKENS, json_output=True
+        )
+        parsed = json.loads(raw)
+        # With nothing to report a small model often returns one bare placeholder object instead
+        # of {"items": []}. Treat it as a candidate: the quote check rejects it, so the field
+        # reads "not found" rather than "failed".
+        candidates = parsed.get("items", [parsed])
         if not isinstance(candidates, list):
             raise TypeError
-    except (ValueError, KeyError, TypeError):
+    except httpx.HTTPError as exc:  # includes timeouts on very long or looping generations
+        warning = f"The model did not answer in time ({type(exc).__name__})."
+        return FieldResult(spec.name, document, "failed", warnings=[warning])
+    except (ValueError, KeyError, TypeError, AttributeError):
         return FieldResult(spec.name, document, "failed", warnings=["Unreadable model output."])
 
     items: list[ExtractedItem] = []

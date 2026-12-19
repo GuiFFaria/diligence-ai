@@ -1,0 +1,653 @@
+[
+ {
+  "document": "boeing-10k",
+  "field": "revenue_concentration",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Non-U.S. customers, including Foreign Military Sales through the U.S. government (FMS), accounted for a significant portion of the company's revenues.",
+     "customer": "Non-U.S. customers",
+     "percent_of_revenue": 46.0
+    },
+    "quote": "In 2025, non-U.S. customers, which include Foreign Military Sales through the U.S. government (FMS), accounted for 46% of our total revenues and 60% of Commercial Airplanes revenue from customer contracts.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "U.S. government contracts, including FMS, were a significant source of revenue.",
+     "customer": "U.S. government (including FMS)",
+     "percent_of_revenue": 35.0
+    },
+    "quote": "In 2025, 35% of our revenues were earned pursuant to U.S. government contracts, which include FMS.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "source number corrected"
+    ]
+   }
+  ]
+ },
+ {
+  "document": "boeing-10k",
+  "field": "change_of_control",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Change in control of the Company",
+     "trigger": "a change in control of the Company which is not approved by the Board of Directors and the plans are terminated within five years thereafter",
+     "consequence": "assets in the plan first will be used to provide the level of retirement benefits required by ERISA, and then any surplus will be used to fund a trust to continue present and future payments under the postretirement medical and life insurance benefits in our group insurance benefit programs"
+    },
+    "quote": "The operating results of Spirit are included in our Consolidated Financial Statements from the period subsequent to the acquisition date and represent approximately nine percent of our Total assets as of December 31, 2025 and less than one percent of each our Total revenues and Earnings from operations for the year then ended.",
+    "section": "Item 9A. Controls and Procedures",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "quote lacks the key term"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Change in control of the Company",
+     "trigger": "a change in control of the Company",
+     "consequence": "U.S. government will be entitled to a fair allocation of any of the plan’s assets based on plan contributions that were reimbursed under U.S. government contracts"
+    },
+    "quote": "Should we terminate certain pension plans under conditions in which the plan’s assets exceed that plan’s obligations, the U.S. government will be entitled to a fair allocation of any of the plan’s assets based on plan contributions that were reimbursed under U.S. government contracts.",
+    "section": "Item 8. Financial Statements and Supplementary Data",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "source number corrected",
+     "quote lacks the key term"
+    ]
+   }
+  ]
+ },
+ {
+  "document": "boeing-10k",
+  "field": "covenants",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Limitation on mortgage debt and sale and leaseback transactions as a percentage of consolidated net tangible assets.",
+     "kind": "financial",
+     "threshold": null
+    },
+    "quote": "Any future borrowings may affect our credit ratings and are subject to various debt covenants. The most restrictive covenants include a limitation on mortgage debt and sale and leaseback transactions as a percentage of consolidated net tangible assets (as defined in the credit agreements), and a limitation on consolidated debt as a percentage of total capital (as defined in the credit agreements).",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Credit ratings may be downgraded, affecting access to capital markets.",
+     "kind": "negative",
+     "threshold": null
+    },
+    "quote": "A number of factors could increase the cost of borrowing, jeopardize our ability to incur debt on terms acceptable to us, and negatively impact our access to the capital and financial markets and our ability to fund our operations and commitments. These factors include downgrades in our credit ratings, disruptions or declines in the global capital markets, a decline in our financial performance or outlook, a delay in our ability to ramp up production and deliveries, and changes in demand for our products and services.",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Credit lines primarily serve as backup liquidity.",
+     "kind": "liquidity",
+     "threshold": null
+    },
+    "quote": "We anticipate that these credit lines will primarily serve as back-up liquidity to support our general corporate borrowing needs.",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "quote lacks the key term"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Debt covenants may restrict the ability to make additional capital contributions.",
+     "kind": "financial",
+     "threshold": null
+    },
+    "quote": "We have financial commitments to make additional capital contributions totaling $283 related to certain joint ventures over the next 12 years.",
+    "section": "Item 8. Financial Statements and Supplementary Data",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "quote lacks the key term"
+    ]
+   }
+  ]
+ },
+ {
+  "document": "boeing-10k",
+  "field": "key_risks",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Our supply chain is experiencing inflationary pressures, disruptions, and financial difficulties, which could impact our business.",
+     "title": "Supply Chain Risks"
+    },
+    "quote": "We and our suppliers are experiencing inflationary pressures, as well as supply chain disruptions as a result of global supply chain constraints and labor instability.",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Cybersecurity incidents could disrupt our operations and impact our financial condition.",
+     "title": "Cybersecurity Risks"
+    },
+    "quote": "We have experienced, and may in the future experience, whether directly or through our supply chain or other channels, cybersecurity incidents. While prior incidents have not materially affected our business strategy, results of operations or financial condition, and although our processes are designed to help prevent, detect, respond to, and mitigate the impact of such incidents, there is no guarantee that a future cyber incident would not materially affect our business strategy, results of operations or financial condition.",
+    "section": "Item 1C. Cybersecurity",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "source number corrected"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Our operations are subject to work stoppages, which could disrupt production and impact financial performance.",
+     "title": "Operational Risks"
+    },
+    "quote": "During 2024, employees represented by IAM District 751, which represents over 30,000 Boeing manufacturing employees primarily located in Washington state, went out on strike for 53 days, halting production of most of our commercial aircraft and certain of our Defense, Space & Security products, and materially adversely impacting our business and financial position.",
+    "section": "Item 1. Business",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Market conditions significantly impact demand for our commercial aircraft and related services.",
+     "title": "Market Risks"
+    },
+    "quote": "Market conditions have a significant impact on demand for our commercial aircraft and related services.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "ford-10k",
+  "field": "revenue_concentration",
+  "status": "failed",
+  "rejected": 0,
+  "warnings": [
+   "Unreadable model output."
+  ],
+  "items": []
+ },
+ {
+  "document": "ford-10k",
+  "field": "change_of_control",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Holders of the notes may require the company to repurchase the notes at 100% of the principal amount if a fundamental change occurs.",
+     "trigger": "A fundamental change, such as a change of control, occurs.",
+     "consequence": "Holders of the notes may require the company to repurchase the notes at 100% of the principal amount."
+    },
+    "quote": "If we undergo a fundamental change (e.g., change of control), subject to certain conditions, holders of the notes may require us to repurchase for cash all or any portion of their notes at a repurchase price equal to 100% of the principal amount of the notes.",
+    "section": "Item 16. Form 10-K Summary",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "ford-10k",
+  "field": "covenants",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Maintains a minimum of $4 billion in aggregate of domestic cash, cash equivalents, and loaned and marketable securities and/or availability under the corporate credit facility, supplemental revolving credit facility, and 364-day revolving credit facility.",
+     "kind": "liquidity",
+     "threshold": "$4 billion"
+    },
+    "quote": "The corporate credit facility contains a liquidity covenant that requires us to maintain a minimum of $4 billion in aggregate of domestic cash, cash equivalents, and loaned and marketable securities and/or availability under the corporate credit facility, supplemental revolving credit facility, and 364-day revolving credit facility.",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "ford-10k",
+  "field": "key_risks",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Ford’s long-term success depends on delivering the Ford+ plan, including improving cost competitiveness.",
+     "title": "Operational Risks"
+    },
+    "quote": "Ford’s long-term success depends on delivering the Ford+ plan, including improving cost competitiveness.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Cybersecurity threats have been and continue to be identified as one of the Company’s critical business risks.",
+     "title": "Cybersecurity Risks"
+    },
+    "quote": "Cybersecurity threats have been and continue to be identified as one of the Company’s critical business risks, with our Chief Enterprise Technology Officer and Chief Information Security Officer assigned as the executive risk owners.",
+    "section": "Item 1C. Cybersecurity",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Limited availability of components, labor shortages, public health emergencies, and supplier operating issues have led to intermittent interruptions in our supply chain and an inconsistent production schedule.",
+     "title": "Supply Chain Risks"
+    },
+    "quote": "The limited availability of components, labor shortages, public health emergencies, and supplier operating issues have led to intermittent interruptions in our supply chain and an inconsistent production schedule at our facilities.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "We are exposed to a variety of market and other risks, including the effects of changes in foreign currency exchange rates, commodity prices, and interest rates.",
+     "title": "Financial Risks"
+    },
+    "quote": "We are exposed to a variety of market and other risks, including the effects of changes in foreign currency exchange rates, commodity prices, and interest rates, as well as risks to availability of funding sources, hazard events, and specific asset risks.",
+    "section": "Item 7A. Quantitative and Qualitative Disclosures About Market Risk",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "hertz-10k",
+  "field": "revenue_concentration",
+  "status": "not_found",
+  "rejected": 0,
+  "warnings": [],
+  "items": []
+ },
+ {
+  "document": "hertz-10k",
+  "field": "change_of_control",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Change of control provisions in the Public Warrants",
+     "trigger": "Change of control of Hertz Global",
+     "consequence": "Public Warrants become exercisable"
+    },
+    "quote": "The Public Warrants have a 30-year term and are exercisable from the date of issuance until June 30, 2051, at which time any unexercised Public Warrants will expire, and the rights of the holders to purchase Hertz Global common stock will terminate.",
+    "section": "Item 8. Financial Statements and Supplementary Data",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "source number corrected",
+     "quote lacks the key term"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Change of control provisions in the Hertz Holdings Certificate of Incorporation and Bylaws",
+     "trigger": "Change of control of Hertz Holdings",
+     "consequence": "Provisions may delay or prevent a change of control"
+    },
+    "quote": "Provisions in the Hertz Holdings Certificate of Incorporation and Bylaws may have the effect of delaying or preventing a change of control or changes in our management, including, generally, provisions that:",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "hertz-10k",
+  "field": "covenants",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "First Lien Ratio covenant requires a ratio of less than or equal to 3.0x in the first and last quarters of the calendar year and 3.5x in the second and third quarters of the calendar year.",
+     "kind": "financial",
+     "threshold": "3.5x"
+    },
+    "quote": "The First Lien Ratio, which requires a ratio of less than or equal to 3.0x in the first and last quarters of the calendar year and 3.5x in the second and third quarters of the calendar year.",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Minimum liquidity covenant requires $400 million for each month ending in the second and third quarters of the calendar year and $500 million for each month ending in the first and fourth quarter of the calendar year.",
+     "kind": "liquidity",
+     "threshold": "$400 million or $500 million"
+    },
+    "quote": "Amendment No. 8 also temporarily amended Hertz's compliance with the First Lien Ratio, as defined within the First Lien Credit Agreement and may be materially different than Adjusted Corporate EBITDA presented in Part II, Item 7 of this 2025 Annual Report, to require a ratio of less than or equal to 5.0x in the second and third quarters of 2024 and 4.75x in the fourth quarter of 2024 and first quarter of 2025. Upon expiration of Amendment No. 8, the First Lien Ratio reverted to a requirement of less than or equal to 3.0x in the first and last quarters of the calendar year and 3.5x in the second and third quarters of the calendar year.",
+    "section": "Item 8. Financial Statements and Supplementary Data",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "source number corrected",
+     "number not found in quote"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Restriction on making Restricted Payments and Permitted Investments.",
+     "kind": "negative",
+     "threshold": "null"
+    },
+    "quote": "Amendment No. 10 also adds certain limitations on Restricted Payments and Permitted Investments (each as defined in the First Lien Credit Agreement).",
+    "section": "Item 7. Management's Discussion and Analysis",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "The terms of the Corporate Indebtedness contain covenants limiting the ability of Hertz and its restricted subsidiaries to: incur or guarantee additional indebtedness.",
+     "kind": "negative",
+     "threshold": null
+    },
+    "quote": "The terms of the Corporate Indebtedness contain covenants limiting the ability of Hertz and its restricted subsidiaries to: incur or guarantee additional indebtedness",
+    "section": "Item 8. Financial Statements and Supplementary Data",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "quote corrected on retry"
+    ]
+   }
+  ]
+ },
+ {
+  "document": "hertz-10k",
+  "field": "key_risks",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Changes in interest rates could significantly increase interest payments on the company's debt.",
+     "title": "Interest Rate Risk"
+    },
+    "quote": "Increase in interest rates could therefore significantly increase the associated interest payments that we are required to make on this debt.",
+    "section": "Item 7A. Quantitative and Qualitative Disclosures About Market Risk",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "source number corrected"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Global supply chain disruptions could impact vehicle production, delivery schedules, and costs.",
+     "title": "Supply Chain Risks"
+    },
+    "quote": "The global automotive supply chain has been negatively impacted by the military conflicts between Russia and Ukraine, and in the Middle East.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Cybersecurity threats could disrupt business operations and cause reputational harm.",
+     "title": "Cybersecurity Risks"
+    },
+    "quote": "Cybersecurity threats continue to increase in frequency and sophistication, and a successful cybersecurity incident could interrupt or disrupt our information technology systems, or those of our third-party business partners, which could, among other things, disrupt our business, force us to incur costs or cause us reputational harm.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Labor disputes could lead to work stoppages and increased operating costs.",
+     "title": "Labor Risks"
+    },
+    "quote": "Failure to negotiate a new labor agreement when required could result in a work stoppage.",
+    "section": "Item 1A. Risk Factors",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "v2x-credit-agreement",
+  "field": "revenue_concentration",
+  "status": "not_found",
+  "rejected": 0,
+  "warnings": [],
+  "items": []
+ },
+ {
+  "document": "v2x-credit-agreement",
+  "field": "change_of_control",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Change of control",
+     "trigger": "any person or group other than the Permitted Holders acquires beneficial ownership of Voting Stock of Holdings representing more than 35% of the aggregate ordinary voting power for the election of directors",
+     "consequence": "Change of Control is deemed to have occurred"
+    },
+    "quote": "any person or “group” (within the meaning of Rule 13d-5 under the Exchange Act, but excluding any employee benefit plan of such person and its subsidiaries and any person or entity acting in its capacity as trustee, agent or other fiduciary or administrator of any such plan), other than the Permitted Holders, acquires beneficial ownership (within the meaning of Rule 13d-5 under the Exchange Act) of Voting Stock of Holdings representing both (i) more than 35% of the aggregate ordinary voting power for the election of directors of Holdings and (ii) more than the percentage of the aggregate ordinary voting power for the election of directors of Holdings that is at the time beneficially owned (within the meaning of Rule 13d-5 under the Exchange Act), directly or indirectly, by the Permitted Holders, taken together, unless, in the case of this clause (c) of this definition of “Change",
+    "section": "Preamble",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "quote lacks the key term"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Change of control",
+     "trigger": "Holdings ceases to own, directly or indirectly, beneficially or of record, 100% of the issued and outstanding Equity Interests of the Borrower",
+     "consequence": "Change of Control is deemed to have occurred"
+    },
+    "quote": "at any time, Holdings ceases to own, directly or indirectly, beneficially or of record, 100% of the issued and outstanding Equity Interests of the Borrower",
+    "section": "Preamble",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "quote lacks the key term"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Change of control",
+     "trigger": "a Change of Control occurs under the Existing First Lien Loan Documents",
+     "consequence": "Change of Control is deemed to have occurred"
+    },
+    "quote": "or (d) a “change of control” occurs under the Existing First Lien Loan Documents.",
+    "section": "Preamble",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   }
+  ]
+ },
+ {
+  "document": "v2x-credit-agreement",
+  "field": "covenants",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Permitted Debt Exchange Offer",
+     "kind": "negative",
+     "threshold": null
+    },
+    "quote": "the covenants of such Indebtedness, taken as a whole, either (A) reflect market terms at the time of issuance of such Permitted Debt Exchange Notes (or the time of obtaining a commitment with respect thereto) (as determined by the Borrower in good faith) or (B) are not more restrictive to the Borrower and the Restricted Subsidiaries than those contained in the Loan Documents applicable to the Term Loan Tranche being exchanged (taken as a whole) (except for (x) covenants applicable only to periods after the Maturity Date of the applicable Facility existing at the time of Incurrence or issuance of such Permitted Debt Exchange Notes and (y) any covenants to the extent such covenants are also added for the benefit of the lenders under the applicable Facility)",
+    "section": "Preamble",
+    "page": null,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Financial Covenants",
+     "kind": "financial",
+     "threshold": "Consolidated Secured Net Leverage Ratio greater than 3.75 to 1.00"
+    },
+    "quote": "(a) As of the last day of any Test Period set forth below (commencing with the fiscal quarter ending June 30, 2023), permit the Consolidated Secured Net Leverage Ratio as of the end of such Test Period to be greater than the ratio set forth below (the “Leverage Covenant”) provided, to the extent that the Borrower or its Restricted Subsidiaries consummate any Permitted Acquisition or other Permitted Investment, in each case, with cash consideration in excess of the greater of (A) $113,750,000 and",
+    "section": "Preamble",
+    "page": null,
+    "confidence": "low",
+    "flags": [
+     "number not found in quote"
+    ]
+   }
+  ]
+ },
+ {
+  "document": "v2x-credit-agreement",
+  "field": "key_risks",
+  "status": "not_found",
+  "rejected": 0,
+  "warnings": [],
+  "items": []
+ },
+ {
+  "document": "tesla-q3-2024-update",
+  "field": "revenue_concentration",
+  "status": "failed",
+  "rejected": 0,
+  "warnings": [
+   "Unreadable model output."
+  ],
+  "items": []
+ },
+ {
+  "document": "tesla-q3-2024-update",
+  "field": "change_of_control",
+  "status": "not_found",
+  "rejected": 0,
+  "warnings": [],
+  "items": []
+ },
+ {
+  "document": "tesla-q3-2024-update",
+  "field": "covenants",
+  "status": "failed",
+  "rejected": 0,
+  "warnings": [
+   "Unreadable model output."
+  ],
+  "items": []
+ },
+ {
+  "document": "tesla-q3-2024-update",
+  "field": "key_risks",
+  "status": "found",
+  "rejected": 0,
+  "warnings": [],
+  "items": [
+   {
+    "data": {
+     "summary": "Risks relating to our various product financing programs.",
+     "title": "Product Financing Programs"
+    },
+    "quote": "anage risks relating to our various product financing programs",
+    "section": "Page 31",
+    "page": 31,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Ability of suppliers to deliver components according to schedules, prices, quality and volumes acceptable to us.",
+     "title": "Supply Chain"
+    },
+    "quote": "our ability to successfully and timely develop, introduce and scale, as well as our consumers’ demand for, products and services based on artificial intelligence, robotics and automation, electric vehicles, Autopilot and FSD (Supervised) features, and ride-hailing services generally and our vehicles and services specifically; the ability of suppliers to deliver components according to schedules, prices, quality and volumes acceptable to us, and",
+    "section": "Page 31",
+    "page": 31,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "Demand and market growth for our products and services.",
+     "title": "Market Growth"
+    },
+    "quote": "statements relating to the development, strategy, ramp, production and capacity, demand and market growth, cost, pricing and profitability",
+    "section": "Page 31",
+    "page": 31,
+    "confidence": "low",
+    "flags": [
+     "source number corrected"
+    ]
+   },
+   {
+    "data": {
+     "summary": "Operational risks related to the production and delivery of vehicles and energy products.",
+     "title": "Operational"
+    },
+    "quote": "our ability to successfully and timely develop, introduce and scale, as well as our consumers’ demand for, products and services based on artificial intelligence, robotics and automation, electric vehicles, Autopilot and FSD (Supervised) features, and ride-hailing services generally and our vehicles and services specifically",
+    "section": "Page 31",
+    "page": 31,
+    "confidence": "high",
+    "flags": []
+   },
+   {
+    "data": {
+     "summary": "The company must comply with various regulations and laws applicable to its operations and products, which may evolve over time.",
+     "title": "Regulatory Compliance"
+    },
+    "quote": "our compliance with various regulations and laws applicable to our operations and products, which may evolve from time to time;",
+    "section": "Page 31",
+    "page": 31,
+    "confidence": "low",
+    "flags": [
+     "quote corrected on retry"
+    ]
+   }
+  ]
+ }
+]
